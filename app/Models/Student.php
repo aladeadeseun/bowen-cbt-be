@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+
+class Student extends Model  implements HasMedia
+{
+    use SoftDeletes;
+    use InteractsWithMedia;
+
+    protected $fillable = [
+        'student_number',
+        'first_name',
+        'middle_name',
+        'last_name',
+        'date_of_birth',
+        'gender',
+        'phone',
+        'email',
+        'address',
+        'photo',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'date_of_birth' => 'date',
+        'is_active' => 'boolean',
+    ];
+
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(StudentEnrollment::class);
+    }
+
+    public function examCredentials(): HasMany
+    {
+        return $this->hasMany(ExamCredential::class);
+    }
+
+    public function examAttempts(): HasMany
+    {
+        return $this->hasMany(ExamAttempt::class);
+    }
+
+    public function accessLogs(): HasMany
+    {
+        return $this->hasMany(ExamAccessLog::class);
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('photo')
+            ->singleFile();
+    }
+}

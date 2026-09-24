@@ -1,0 +1,72 @@
+Secretary will enter question and other's will view it.
+Admin
+
+php artisan make:seeder RolePermissionSeeder
+
+php artisan vendor:publish \
+    --provider="Spatie\MediaLibrary\MediaLibraryServiceProvider" \
+    --tag="medialibrary-migrations"
+
+
+{
+  "success": true,
+  "data": {
+    "item_list": [
+      {
+        "id": 1,
+        "account_number": "80077922772",
+        "account_name": "Sister White",
+        "category_level_step_id": 76,
+        "employee_id": 1,
+        "bank_id": 81,
+        "created_at": "2026-09-18T14:48:33.000000Z",
+        "updated_at": "2026-09-18T14:48:33.000000Z",
+        "deleted_at": null,
+        "bank": {
+          "name": "Dot Microfinance Bank",
+          "id": 81
+        },
+        "employee": {
+          "first_name": "Sister",
+          "last_name": "White",
+          "middle_name": null,
+          "title": "Ms",
+          "id": 1
+        },
+        "category_level_step": {
+          "id": 76,
+          "category_id": 1,
+          "level_id": 8,
+          "step_id": 6,
+          "deleted_at": null,
+          "created_at": "2026-09-18T13:44:37.000000Z",
+          "updated_at": "2026-09-18T13:44:37.000000Z",
+          "level": {
+            "id": 8,
+            "level_number": 8,
+            "name": "Level 8"
+          },
+          "step": {
+            "id": 6,
+            "step_number": 6,
+            "name": "Step 6"
+          },
+          "category": {
+            "id": 1,
+            "name": "ACADEMIC STAFF"
+          }
+        }
+      },  
+    ],
+    "pagination": {
+      "current_page": 1,
+      "number_per_page": 20,
+      "has_previous": false,
+      "previous": 0,
+      "has_next": false,
+      "next": 2,
+      "last_page": 1
+    }
+  },
+  "message": null
+}
