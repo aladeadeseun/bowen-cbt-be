@@ -9,13 +9,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('question_options', function (Blueprint $table) {
-            
+
             $table->uuid('id')->primary();
 
             $table->foreignId('question_id')
                 ->constrained();
 
-            $table->string('option_key', 1);
             $table->text('option_text');
 
             $table->boolean('is_correct')->default(false);

@@ -12,7 +12,6 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 
 class Question extends Model implements HasMedia
 {
-    use SoftDeletes;
     use InteractsWithMedia;
 
     protected $fillable = [

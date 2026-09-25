@@ -1,0 +1,37 @@
+<?php
+
+use App\Http\Controllers\Controller;
+use App\Services\QuestionService;
+use App\Support\ApiResponse;
+use Illuminate\Http\Request;
+
+class QuestionController extends Controller
+{
+    public function __construct(
+        protected QuestionService $service
+    ) {}
+
+    public function index(Request $request)
+    {
+        return ApiResponse::paginated(
+            $this->service->paginateQuestions($request),
+            "Question fetched successfully"
+        );
+    }
+
+    public function store(Request $request)
+    {
+        return ApiResponse::created(
+            $this->service->createQuestion($request),
+            'Question created successfully.'
+        );
+    }
+
+    public function update(Request $request, string | int $id)
+    {
+        return ApiResponse::success(
+            $this->service->updateQuestion($id, $request),
+            'Question updated successfully.'
+        );
+    }
+}

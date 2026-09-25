@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Exception\AppException;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
+use App\Utility\Helper;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -14,69 +17,75 @@ class StudentEnrollmentService extends BaseService
     ) {
         $this->model = $enrollment;
 
-        $this->defaultRelations = [
-            'student',
-            'academicSession',
-            'schoolClass',
-            'subjects',
-        ];
+        $this->defaultRelations = [];
     }
 
-    public function paginateEnrollments(
-        int $perPage = 20,
-        ?int $sessionId = null,
-        ?int $classId = null
-    ) {
-        $query = $this->model->with(
-            $this->defaultRelations
-        );
+    public function getEnrollments(Request $request) {
+
+        $sessionId = Helper::isNumeric($request->session_id, false);
+
+        $classId = Helper::isNumeric($request->input("class_id"), false);
+
+        $query = $this->model->with($this->defaultRelations);
 
         if ($sessionId) {
-            $query->where(
-                'academic_session_id',
-                $sessionId
-            );
+            $query->where('academic_session_id',$sessionId);
         }
 
         if ($classId) {
-            $query->where(
-                'class_id',
-                $classId
-            );
+            $query->where('class_id',$classId);
         }
 
-        return $query
-            ->latest()
-            ->paginate($perPage);
+        return $query->latest()->paginate($this->getPerPage($request));
     }
 
-    public function enrollStudent(
-        array $data
-    ): StudentEnrollment {
-        return DB::transaction(function () use ($data) {
-            return $this->model->create($data);
-        });
+    public function enrollStudent(Request $request): StudentEnrollment {
+
+        $data = $request->validate([
+            'class_id' => ["required", 'integer', 'exists:classes,id'],
+            'academic_session_id' => ["required", 'integer', 'exists:academic_sessions,id'],
+            'student_id' => ["required", 'integer', 'exists:students,id'],
+        ]);
+
+        $enrollmentExist = StudentEnrollment::where(
+            'student_id', 
+            $data['student_id']
+        )->limit(1)->first();
+
+        if(!$enrollmentExist){
+            throw new AppException("Student is already enrolled");
+        }
+        
+        return $this->model->create($data);
     }
 
-    public function promoteStudent(
-        int $enrollmentId,
-        int $newSessionId,
-        int $newClassId
-    ): StudentEnrollment {
-        return DB::transaction(function () use (
-            $enrollmentId,
-            $newSessionId,
-            $newClassId
-        ) {
+    public function promoteStudent(Request $request, int | string $currentEnrollmentId): StudentEnrollment {
+
+        $data = $request->validate([
+            'academic_session_id' => [
+                'required',
+                'exists:academic_sessions,id',
+            ],
+            'class_id' => [
+                'required',
+                'exists:classes,id',
+            ],
+        ]);
+
+        return DB::transaction(function () use ($data, $currentEnrollmentId) {
+            
             $current = $this->model
                 ->with('student')
-                ->findOrFail($enrollmentId);
+                ->findOrFail($currentEnrollmentId);
 
             if ($current->status !== 'active') {
-                throw new RuntimeException(
+                throw new AppException(
                     'Only an active enrollment can be promoted.'
                 );
             }
+
+            $newClassId     = $data['class_id'];
+            $newSessionId   = $data['academic_session_id'];
 
             $existing = $this->model
                 ->where('student_id', $current->student_id)
@@ -87,7 +96,7 @@ class StudentEnrollmentService extends BaseService
                 ->first();
 
             if ($existing) {
-                throw new RuntimeException(
+                throw new AppException(
                     'Student already has an enrollment for this academic session.'
                 );
             }

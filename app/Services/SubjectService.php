@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Subject;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class SubjectService extends BaseService
 {
@@ -16,10 +18,7 @@ class SubjectService extends BaseService
         ];
     }
 
-    public function paginateSubjects(
-        int $perPage = 20,
-        ?string $search = null
-    ) {
+    public function getSubjects(Request $request) {
         $query = $this->model
             ->with($this->defaultRelations)
             ->withCount([
@@ -28,15 +27,40 @@ class SubjectService extends BaseService
                 'studentSubjects',
             ]);
 
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%");
-            });
+        // Optional filter: Include soft-deleted items
+        if ($request->boolean('include_deleted')) {
+            $query->withTrashed();
         }
 
-        return $query
-            ->latest()
-            ->paginate($perPage);
+        // Optional filter: Show ONLY soft-deleted items (trash bin)
+        if ($request->boolean('only_deleted')) {
+            $query->onlyTrashed();
+        }
+
+        return $query->latest()->get();
+    }
+
+    function createSubject(Request $request){
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+        ]);
+
+        return $this->createWithUnique($data, "name", $data['name']);
+    }
+
+    function updateSubject(Request $request, int | string $id){
+        $subject = $this->model->findOrFail($id);
+
+        $data = $request->validate([
+            'name' => [
+                'string', 'max:100', 
+                Rule::unique('subjects', 'name')
+                    ->withoutTrashed()
+                    ->ignore($subject->id),
+            ],
+        ]);
+
+        return $this->update($id, $data);
     }
 }

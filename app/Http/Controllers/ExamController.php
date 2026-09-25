@@ -1,0 +1,56 @@
+<?php
+
+use App\Http\Controllers\Controller;
+use App\Services\ExamService;
+use App\Support\ApiResponse;
+use Illuminate\Http\Request;
+
+class QuestionController extends Controller
+{
+    public function __construct(
+        protected ExamService $service
+    ) {}
+
+    function index(Request $request){
+        return ApiResponse::paginated(
+            $this->service->paginateExams($request)
+        );
+    }
+
+    function createExam(Request $request){
+        //academic_session_id
+        //class_id
+        //subject_id
+        
+        //instructions
+        //duration_minutes
+        //total_marks
+        //starts_at
+        //ends_at
+        //randomize_questions
+        //randomize_options
+        //show_result_to_students
+        //
+        return ApiResponse::created(
+            $this->service->createExam($request),
+            'Exam successfully created successfully.'
+        );
+    }
+
+    function updateExam(Request $request, string | int $id){
+    
+        return ApiResponse::success(
+            $this->service->updateExam($request, $id),
+            'Exam successfully updated successfully.'
+        );
+    }
+
+    function addQuestionToExam(Request $request, string | int $id){
+        return ApiResponse::success(
+            $this->service->addQuestion(
+                $request,
+                $id
+            )
+        );
+    }
+}

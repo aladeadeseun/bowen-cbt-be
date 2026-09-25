@@ -9,22 +9,20 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('exams', function (Blueprint $table) {
-            
+
             $table->id();
 
             $table->foreignId('academic_session_id')
-                ->constrained()
-                ->cascadeOnDelete();
+                ->constrained();
 
             $table->foreignId('class_id')
-                ->constrained()
-                ->cascadeOnDelete();
+                ->constrained();
 
             $table->foreignId('subject_id')
-                ->constrained()
-                ->cascadeOnDelete();
+                ->constrained();
 
-            $table->string('title');
+            $table->foreignId('exam_type_id')
+                ->constrained("exam_types");
 
             $table->text('instructions')->nullable();
 
@@ -40,10 +38,11 @@ return new class extends Migration
 
             $table->boolean('show_result_to_students')->default(false);
 
-            $table->boolean('is_active')->default(true);
+            $table->boolean('has_credentials')->default(false);
+
+
 
             $table->timestamps();
-            $table->softDeletes();
         });
     }
 

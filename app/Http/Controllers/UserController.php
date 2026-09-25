@@ -26,20 +26,8 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
-            'phone' => ['required', 'string', 'max:15', 'min:11', 'unique:users,phone'],
-            'is_active' => ['boolean'],
-            'role' => [
-                'required',
-                'in:super_admin,admin,teacher',
-            ],
-        ]);
-
         return ApiResponse::created(
-            $this->service->createUser($data),
+            $this->service->createUser($request),
             'User created successfully.'
         );
     }
@@ -51,16 +39,10 @@ class UserController extends Controller
         );
     }
 
-    public function update(Request $request, int $id)
+    public function update(Request $request, string | int $id)
     {
-        $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:100'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:150'],
-        ]);
-
         return ApiResponse::success(
-            $this->service->updateUser($id, $data),
+            $this->service->updateUser($request, $id),
             'User updated successfully.'
         );
     }

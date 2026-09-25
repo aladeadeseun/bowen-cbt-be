@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\Request;
 
 abstract class BaseService
 {
@@ -34,6 +35,25 @@ abstract class BaseService
             ->findOrFail($id);
     }
 
+    function createWithUnique(array $data, string $fielName, mixed $uniqeFieldValue){
+        // Check if the record already exists, including soft-deleted ones
+        $existingStep = $this->model->withTrashed()
+            ->where($fielName, $uniqeFieldValue)
+            ->limit(1)
+            ->first();
+
+        if ($existingStep) {
+            if ($existingStep->trashed()) {
+                // Restore the soft-deleted step and update its payload data
+                $existingStep->restore();
+                $existingStep->update($data);
+            }
+            return $existingStep;
+        }
+
+        return $this->create($data);
+    }
+
     public function create(array $data): Model
     {
         return $this->model->create($data);
@@ -54,6 +74,15 @@ abstract class BaseService
     {
         $record = $this->model->findOrFail($id);
 
-        return (bool) $record->delete();
+        $record->delete();
+
+        return true;
+    }
+
+    protected function getPerPage(Request $request, ?int $max=100): int{
+        return min(
+            (int) $request->input('per_page', 20),
+            $max
+        );
     }
 }

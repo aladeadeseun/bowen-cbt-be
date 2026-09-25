@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Models\AcademicSession;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Collection;
 
 class AcademicSessionService extends BaseService
 {
@@ -12,35 +14,59 @@ class AcademicSessionService extends BaseService
     ) {
         $this->model = $academicSession;
 
-        $this->defaultRelations = [
-            'enrollments',
-            'classSubjects',
-        ];
+        $this->defaultRelations = [];
     }
 
-    public function paginateSessions(
-        int $perPage = 20
-    ): LengthAwarePaginator {
-        return $this->model
-            ->withCount([
-                'enrollments',
-                'classSubjects',
-                'exams',
-            ])
-            ->latest()
-            ->paginate($perPage);
+    public function getSessions(Request $request): Collection {
+
+        $query = $this->model;
+
+        // Optional filter: Include soft-deleted items
+        if ($request->boolean('include_deleted')) {
+            $query->withTrashed();
+        }
+
+        // Optional filter: Show ONLY soft-deleted items (trash bin)
+        if ($request->boolean('only_deleted')) {
+            $query->onlyTrashed();
+        }
+
+        // Fetch the results (using pagination is recommended for lists)
+        return $query->orderBy('created_at', 'desc')->get();
     }
 
-    public function createSession(array $data): AcademicSession
+    public function createSession(Request $request): AcademicSession
     {
-        return $this->model->create($data);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['required', 'date', 'after:starts_at'],
+            'is_current' => ['boolean'],
+            'is_active' => ['boolean'],
+        ]);
+
+        return $this->createWithUnique($data, "name", $data['name']);
     }
 
     public function updateSession(
         int $id,
-        array $data
+        Request $request
     ): AcademicSession {
+
         $session = $this->model->findOrFail($id);
+
+        $data = $request->validate([
+            'name' => [
+                'sometimes', 'string', 'max:100',
+                Rule::unique('academic_sessions', 'name')
+                    ->withoutTrashed()
+                    ->ignore($session->id),
+            ],
+            'starts_at' => ['sometimes', 'date'],
+            'ends_at' => ['sometimes', 'date'],
+            'is_current' => ['sometimes', 'boolean'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
 
         $session->update($data);
 

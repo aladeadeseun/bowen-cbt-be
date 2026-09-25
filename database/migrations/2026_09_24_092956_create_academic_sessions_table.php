@@ -12,7 +12,6 @@ return new class extends Migration
             $table->id();
 
             $table->string('name'); // 2025/2026
-            $table->string('code')->unique(); // 2025-2026
 
             $table->date('starts_at');
             $table->date('ends_at');
@@ -21,6 +20,8 @@ return new class extends Migration
             $table->boolean('is_active')->default(true);
 
             $table->timestamps();
+
+            $table->softDeletes();
         });
     }
 

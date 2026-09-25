@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Utility;
+
+use App\Exception\AppException;
+
+class Helper{
+    static function jsonError (
+        string $message,
+        int $status = 400,
+        array $extra = [],
+        array $headers = []
+    ) {
+        return response()->json(
+            array_merge([
+                'success' => false,
+                'message' => $message,
+            ], $extra),
+            $status,
+            $headers
+        );
+    }
+
+    public static function isNumeric(mixed $id, ?bool $throwException=true)
+	{
+		//If the argument is array
+		if(is_array($id)){
+			//store the value to be sent back to client
+			$output = [];
+
+			foreach($id as $i){
+				$i = trim($i);
+				
+				if(!$i) continue;
+
+				if (!is_numeric($i)) {
+                    if($throwException)
+					    throw new AppException("Invalid id {$i}");
+                    return false;
+				}
+				$output[] = intval($i);
+			}
+			return $output;
+		}//end if(is_array(id))
+
+		if (!is_numeric($id)) {
+			if($throwException)
+                throw new AppException("Invalid id {$id}");
+            return false;
+		}
+		return intval($id);
+	}
+}

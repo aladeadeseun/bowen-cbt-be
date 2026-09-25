@@ -18,9 +18,6 @@ return new class extends Migration
 
             $table->foreignId('subject_id')
                 ->constrained();
-                
-
-            $table->boolean('is_active')->default(true);
 
             $table->timestamps();
 

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\StudentEnrollmentService;
 use App\Services\StudentSubjectService;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
@@ -15,39 +14,25 @@ class StudentSubjectController extends Controller
     ) {}
 
     function studentSubject(Request $request){
-        //paginateStudentSubjects
-        $perPage = min(
-            (int) $request->input('per_page', 20),
-            100
-        );
-
-        return ApiResponse::paginated(
-            $this->service->paginateStudentSubjects(
-                $perPage,
-                $request->input("enrollment_id")
-            )
+        return ApiResponse::success(
+            $this->service->getStudentSubjects($request),
+            "Student subject successfully retrieved"
         );
     }
 
-    public function assignSubject(Request $request, int $id)
+    public function assignSubjectToStudent(Request $request, string | int $id)
     {
         //student_enrollment_id
         //subject_id
         //subject_id
-        $data = $request->validate([
-            'student_enrollment_id' => [
-                'required',
-                'exists:student_enrollments,id',
-            ],
-            'subject_id' => [
-                'required',
-                'exists:subjects,id',
-            ],
-        ]);
-
         return ApiResponse::success(
-            $this->service->assignSubject($data),
+            $this->service->assignSubjectToStudent($request),
             'Subject successfully assigned to student.'
         );
+    }
+
+    function deleteSubjectAssignToStudent(string | int $id){
+        $this->service->delete($id);
+        return ApiResponse::deleted("Subject assign to student successfully deleted.");
     }
 }

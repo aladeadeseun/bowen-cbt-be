@@ -15,65 +15,37 @@ class AcademicSessionController extends Controller
 
     public function index(Request $request)
     {
-        $perPage = min(
-            (int) $request->input('per_page', 20),
-            100
-        );
-
-        return ApiResponse::paginated(
-            $this->service->paginateSessions($perPage)
+        return ApiResponse::success(
+            $this->service->getSessions($request),
+            "Academic session successfully retrieved"
         );
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'code' => ['required', 'string', 'max:50', 'unique:academic_sessions,code'],
-            'starts_at' => ['required', 'date'],
-            'ends_at' => ['required', 'date', 'after:starts_at'],
-            'is_current' => ['boolean'],
-            'is_active' => ['boolean'],
-        ]);
-
-        $session = $this->service->createSession($data);
-
         return ApiResponse::created(
-            $session,
+            $this->service->createSession($request),
             'Academic session created successfully.'
         );
     }
 
-    public function show(int $id)
+    public function show(string | int $id)
     {
         return ApiResponse::success(
             $this->service->find($id),
+            'Academic session successfuly retrieved'
         );
     }
 
-    public function update(Request $request, int $id)
+    public function update(Request $request, string | int $id)
     {
-        $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:100'],
-            'code' => [
-                'sometimes',
-                'string',
-                'max:50',
-                "unique:academic_sessions,code,{$id}",
-            ],
-            'starts_at' => ['sometimes', 'date'],
-            'ends_at' => ['sometimes', 'date'],
-            'is_current' => ['sometimes', 'boolean'],
-            'is_active' => ['sometimes', 'boolean'],
-        ]);
-
         return ApiResponse::success(
-            $this->service->updateSession($id, $data),
+            $this->service->updateSession($id, $request),
             'Academic session updated successfully.'
         );
     }
 
-    public function setCurrent(int $id)
+    public function setCurrent(string | int $id)
     {
         return ApiResponse::success(
             $this->service->setCurrent($id),
@@ -81,10 +53,10 @@ class AcademicSessionController extends Controller
         );
     }
 
-    public function destroy(int $id)
-    {
+    function delete(string | int $id){
         $this->service->delete($id);
-
-        return ApiResponse::deleted();
+        return ApiResponse::deleted(
+            "Academic session successfully deleted"
+        );
     }
 }

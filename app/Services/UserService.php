@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 class UserService extends BaseService
@@ -36,12 +37,15 @@ class UserService extends BaseService
             ->paginate($perPage);
     }
 
-    public function createUser(
-        array $data
-    ): User {
-        $role = $data['role'] ?? null;
-
-        unset($data['role']);
+    public function createUser(Request $request): User {
+        
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'],
+            'phone' => ['required', 'string', 'max:15', 'min:11', 'unique:users,phone'],
+            'is_active' => ['boolean'],
+        ]);
 
         $user = $this->model->create([
             ...$data,
@@ -50,40 +54,21 @@ class UserService extends BaseService
             ),
         ]);
 
-        if ($role) {
-            $user->assignRole($role);
-        }
-
-        return $user->load('roles');
+        return $user;
     }
 
-    public function updateUser(
-        int $id,
-        array $data
-    ): User {
+    public function updateUser(Request $request, string | int $id,): User {
+
         $user = $this->model->findOrFail($id);
 
-        $role = $data['role'] ?? null;
-
-        unset($data['role']);
-
-        if (
-            isset($data['password']) &&
-            $data['password']
-        ) {
-            $data['password'] = Hash::make(
-                $data['password']
-            );
-        } else {
-            unset($data['password']);
-        }
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:100'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:150'],
+        ]);
 
         $user->update($data);
 
-        if ($role) {
-            $user->syncRoles([$role]);
-        }
-
-        return $user->fresh('roles');
+        return $user->fresh();
     }
 }

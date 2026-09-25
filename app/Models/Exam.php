@@ -3,15 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Exam extends Model
 {
-    use SoftDeletes;
-
     protected $fillable = [
         'academic_session_id',
         'class_id',
@@ -26,7 +23,7 @@ class Exam extends Model
         'randomize_questions',
         'randomize_options',
         'show_result_to_students',
-        'is_active',
+        'has_credentials'
     ];
 
     protected $casts = [
@@ -83,5 +80,9 @@ class Exam extends Model
     public function accessLogs(): HasMany
     {
         return $this->hasMany(ExamAccessLog::class);
+    }
+
+    public function examType(): BelongsTo{
+        return $this->belongsTo(ExamType::class, "exam_type_id", "id");
     }
 }

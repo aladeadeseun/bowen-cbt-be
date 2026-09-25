@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Services;
+
+use App\Exception\AppException;
+use App\Models\Exam;
+use App\Utility\Helper;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use RuntimeException;
+
+class ExamService extends BaseService
+{
+    public function __construct(
+        protected Exam $exam
+    ) {
+        $this->model = $exam;
+
+        $this->defaultRelations = [
+            'academicSession',
+            'schoolClass',
+            'subject',
+            'questions.options',
+        ];
+    }
+
+    private function validateInput(Request $request){
+        return $request->validate([
+            "academic_session_id"       => [ 'required', 'integer', 'exists:academic_sessions,id',],
+            "class_id"                  => [ 'required', 'integer', 'exists:classes,id',],
+            'subject_id'                => [ 'required', 'integer','exists:subjects,id', ],
+            'exam_type_id'              => [ 'required', 'integer','exists:exam_types,id', ],
+            'instructions'              => [ 'nullable', 'string', 'max:3000' ],
+            'duration_minutes'          => [ 'required', 'integer', 'between:1,800' ],
+            'total_marks'               => [ 'required', 'integer', 'between:1,9999' ],
+            'starts_at'                 => [ 'required', 'date' ],
+            'ends_at'                   => [ 'required', 'date', 'after:starts_at' ],
+            'randomize_options'         => [ 'required', 'boolean' ],
+            'show_result_to_students'   => [ 'required', 'boolean' ]
+        ]);
+    }
+
+    public function paginateExams(Request $request) {
+        
+        $query = $this->model->with([
+            'academicSession',
+            'schoolClass',
+            'subject',
+        ]);
+
+        $sessionId = Helper::isNumeric($request->input("session_id"));
+
+        $query->where('academic_session_id', $sessionId);
+
+        $classId = Helper::isNumeric($request->input('class_id'), false);
+
+        if ($classId) {
+            $query->where('class_id', $classId);
+        }
+
+        $subjectId = Helper::isNumeric($request->input('subject_id'), false);
+
+        if ($subjectId) {
+            $query->where('subject_id', $subjectId);
+        }
+
+        return $query->latest()->paginate($this->getPerPage($request));
+    }
+
+    public function createExam(Request $request): Exam {
+
+        $data = $this->validateInput($request);
+
+        $exists = $this->model->where(
+            'academic_session_id', $data['academic_session_id'],
+        )->where(
+            'subject_id', $data['subject_id']
+        )->where(
+            'class_id', $data['class_id']
+        )->where(
+            'exam_type_id', $data['exam_type_id']
+        );
+
+        if($exists){
+            throw new AppException("Exam with selected data already exists.");
+        }
+
+        return $this->model->create($data);
+    }
+
+    public function updateExam(Request $request, int $id): Exam {
+
+        $data = $this->validateInput($request);
+
+        $exists = $this->model->where(
+            'academic_session_id', $data['academic_session_id'],
+        )->where(
+            'subject_id', $data['subject_id']
+        )->where(
+            'class_id', $data['class_id']
+        )->where(
+            'exam_type_id', $data['exam_type_id']
+        )->ignore($id);
+
+        if($exists){
+            throw new AppException("Exam with selected data already exists.");
+        }
+
+        $exam = $this->model->findOrFail($id);
+
+        $exam->update($data);
+
+        return $exam->fresh();
+    }
+
+    public function addQuestion(
+        Request $request,
+        string | int $examId,
+    ): Exam {
+
+        $exam = $this->model->findOrFail($examId);
+
+        $data = $request->validate([
+            'question_ids' => ['required', 'array', 'min:1'],
+            'question_ids.*' => [
+                    'integer', 
+                    'required',
+                    Rule::exists('questions', 'id')->where(function ($query) use ($exam) {
+                        return $query->where('class_id', $exam->class_id)
+                            ->where('subject_id', $exam->subject_id);
+                    }),
+                ],
+        ]);
+
+        /**
+         * 
+         * Why sync() is perfect for this:
+         * 
+         * It looks at the array of IDs you pass.
+         * 
+         * Any ID currently in the pivot table for that exam that is not in your array gets deleted/detached.
+         * 
+         * Any ID in your array that isn't currently there gets attached.
+         * 
+         * Any ID that is already there remains untouched.
+         * 
+         * It handles everything in a single, clean database operation!
+         */
+
+        $exam->questions()->sync($data['question_ids']);
+
+        /**
+         * This line of code adds or updates a specific question relationship on an exam's many-to-many pivot table without deleting any of the existing questions already linked to that exam.
+         * 
+         * Here is a detailed breakdown of how each part works:
+         * 
+         * 1. $exam->questions()
+         * This accesses the many-to-many relationship method defined on your Exam model (which connects exams to questions via a pivot table, usually named exam_question).
+         * 
+         * 2. syncWithoutDetaching()
+         * Unlike standard sync() (which completely wipes out old relations not included in your new list) or attach() (which can cause duplicate entry errors if the ID is already attached), syncWithoutDetaching() behaves like this:
+         * 
+         * If the question is already attached: It leaves it alone (or updates its pivot data if specified).
+         * 
+         * If the question is NOT yet attached: It adds it to the pivot table.
+         * 
+         * Other existing questions: Any other questions already linked to this exam that are not mentioned in this method call remain untouched and safe.
+         * 
+         * 3. [$questionId => $pivotData] (The Argument)
+         * 
+         * This is an associative array used when your pivot table has extra columns (additional fields besides just the foreign keys, such as score, section_number, or sort_order).
+         * 
+         * The Key ($questionId): The primary ID of the question you want to sync (e.g., 12).
+         * 
+         * The Value ($pivotData): An array of extra column data to save into the pivot table row for that relationship.
+         */
+        // $exam->questions()->syncWithoutDetaching([
+        //     $questionId => $pivotData,
+        // ]);
+
+        // return $exam->fresh(
+        //     $this->defaultRelations
+        // );
+
+        return $data['question_ids'];
+    }
+}

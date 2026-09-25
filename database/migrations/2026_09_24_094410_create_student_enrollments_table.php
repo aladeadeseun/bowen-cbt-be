@@ -23,13 +23,10 @@ return new class extends Migration
                 
             $table->date('enrolled_at')->nullable();
 
-            $table->enum('status', [
-                'active',
-                'promoted',
-                'withdrawn',
-                'graduated',
-                'transferred',
-            ])->default('active');
+            /**
+             * ['active','promoted','withdrawn','graduated','transferred',]
+             */
+            $table->string('status', 50)->default('active');
 
             // 1. Ensure the column type matches the primary key (unsignedBigInteger)
             $table->unsignedBigInteger('promoted_from_enrollment_id')->nullable();
@@ -37,8 +34,7 @@ return new class extends Migration
             // 2. Add the foreign key constraint safely
             $table->foreign('promoted_from_enrollment_id')
                 ->references('id')
-                ->on('student_enrollments')
-                ->onDelete('set null');
+                ->on('student_enrollments');
 
             $table->timestamps();
 

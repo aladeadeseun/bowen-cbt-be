@@ -13,26 +13,24 @@ class StudentEnrollmentController extends Controller
         protected StudentEnrollmentService $service
     ) {}
 
-    public function promote(Request $request, int $id)
+    public function promote(Request $request, string | int $id)
     {
-        $data = $request->validate([
-            'academic_session_id' => [
-                'required',
-                'exists:academic_sessions,id',
-            ],
-            'class_id' => [
-                'required',
-                'exists:classes,id',
-            ],
-        ]);
-
         return ApiResponse::success(
-            $this->service->promoteStudent(
-                $id,
-                $data['academic_session_id'],
-                $data['class_id']
-            ),
+            $this->service->promoteStudent(currentEnrollmentId:$id, request:$request),
             'Student promoted successfully.'
+        );
+    }
+
+    public function enroll(Request $request){
+        return ApiResponse::created(
+            $this->service->enrollStudent($request),
+            "Student successfully enrolled"
+        );   
+    }
+
+    function getStudentEnrollment(Request $request){
+        return ApiResponse::paginated(
+            $this->service->getEnrollments($request)
         );
     }
 }
