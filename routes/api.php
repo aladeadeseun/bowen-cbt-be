@@ -63,16 +63,22 @@ Route::middleware(['auth:sanctum'])->group(function () {
             Route::apiResource(
                 'students',
                 StudentController::class
-            );
+            )->only(["store", "index", "update"]);
 
             Route::get(
                 'students/{id}/current-enrollment',
                 [StudentController::class, 'currentEnrollment']
             );
 
-            Route::apiResource(
-                'enrollments',
-                StudentEnrollmentController::class
+            Route::post(
+                'students/enrollments',
+                [StudentEnrollmentController::class, "enroll"]
+            );
+
+            //
+            Route::post(
+                'students/enrollments',
+                [StudentEnrollmentController::class, "getStudentEnrollment"]
             );
 
             Route::post(

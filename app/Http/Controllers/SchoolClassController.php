@@ -46,7 +46,7 @@ class SchoolClassController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    function delete(string | int $id){
+    function destroy(string | int $id){
         $this->service->delete($id);
         return ApiResponse::deleted(
             "Class successfully deleted"

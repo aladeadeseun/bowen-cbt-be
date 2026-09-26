@@ -53,7 +53,7 @@ class AcademicSessionController extends Controller
         );
     }
 
-    function delete(string | int $id){
+    function destroy(string | int $id){
         $this->service->delete($id);
         return ApiResponse::deleted(
             "Academic session successfully deleted"
