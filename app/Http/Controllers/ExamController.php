@@ -5,7 +5,7 @@ use App\Services\ExamService;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
 
-class QuestionController extends Controller
+class ExamController extends Controller
 {
     public function __construct(
         protected ExamService $service

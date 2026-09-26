@@ -3,6 +3,8 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+
+use App\Enums\UserType;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -43,5 +45,17 @@ class User extends Authenticatable
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class);
+    }
+
+    public static function isAdmin(string $userType): bool{
+        return UserType::ADMIN->value === $userType;
+    }
+
+    static function isStaff(string $userType): bool{
+        return UserType::STAFF->value === $userType;
+    }
+
+    public static function isAdminOrStaff(string $userType){
+        return self::isAdmin($userType) || self::isStaff($userType);
     }
 }

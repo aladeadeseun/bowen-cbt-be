@@ -1,8 +1,216 @@
 <?php
 
+use App\Enums\ModuleEnum;
+use App\Http\Controllers\Api\AcademicSessionController;
+use App\Http\Controllers\Api\ExamAccessLogController;
+use App\Http\Controllers\Api\ExamAttemptController;
+use App\Http\Controllers\Api\ExamIpRuleController;
+use App\Http\Controllers\Api\SchoolClassController;
+use App\Http\Controllers\Api\StudentController;
+use App\Http\Controllers\Api\StudentEnrollmentController;
+use App\Http\Controllers\Api\StudentSubjectController;
+use App\Http\Controllers\Api\SubjectController;
+use App\Http\Controllers\Api\TeacherSubjectAssignmentController;
+use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\ExamCredentialController;
+use App\Http\Controllers\ExamQuestionController;
+use App\Utility\UserAuthorization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Enums\Permissions\UserEnum;
+use App\Http\Controllers\AuthController;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
+
+//Route::prefix('admin')
+
+Route::get("login");
+
+Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
+
+    Route::get(uri:"logout", action:[AuthController::class, "logout"]);    
+    Route::get(uri:"current-user", action:[AuthController::class, "currentUser"]);
+    
+    //Route::middleware(['add.perm.to.req', 'log.admin.activity'])
+    Route::prefix('staffs')->group(function(){
+
+        Route::post(uri:"change-password", action:[AuthController::class, "changePassword"]);
+
+        //Admin Staff API
+        Route::middleware([
+            'verify.email.change.psd',
+            'add.perm.to.req', 
+            'log.admin.activity'
+        ])->group(function(){
+            Route::apiResource(
+                'academic-sessions',
+                AcademicSessionController::class
+            );
+
+            Route::post(
+                'academic-sessions/{id}/set-current',
+                [AcademicSessionController::class, 'setCurrent']
+            );
+
+            Route::apiResource(
+                'classes',
+                SchoolClassController::class
+            );
+
+            Route::apiResource(
+                'students',
+                StudentController::class
+            );
+
+            Route::get(
+                'students/{id}/current-enrollment',
+                [StudentController::class, 'currentEnrollment']
+            );
+
+            Route::apiResource(
+                'enrollments',
+                StudentEnrollmentController::class
+            );
+
+            Route::post(
+                'enrollments/{id}/promote',
+                [StudentEnrollmentController::class, 'promote']
+            );
+
+            Route::post(
+                'enrollments/{id}/withdraw',
+                [StudentEnrollmentController::class, 'withdraw']
+            );
+
+            Route::apiResource(
+                'subjects',
+                SubjectController::class
+            );
+
+            Route::apiResource(
+                'student-subjects',
+                StudentSubjectController::class
+            );
+
+            Route::apiResource(
+                'teacher-subject-assignments',
+                TeacherSubjectAssignmentController::class
+            );
+
+            Route::apiResource(
+                'questions',
+                QuestionController::class
+            );
+
+            Route::apiResource(
+                'exams',
+                ExamController::class
+            );
+
+            Route::post(
+                'exams/{id}/publish',
+                [ExamController::class, 'publish']
+            );
+
+            Route::post(
+                'exams/{id}/cancel',
+                [ExamController::class, 'cancel']
+            );
+
+            Route::apiResource(
+                'exam-questions',
+                ExamQuestionController::class
+            );
+
+            Route::post(
+                'exam-credentials/generate',
+                [ExamCredentialController::class, 'generate']
+            );
+
+            Route::post(
+                'exam-credentials/{id}/revoke',
+                [ExamCredentialController::class, 'revoke']
+            );
+
+            Route::apiResource(
+                'exam-ip-rules',
+                ExamIpRuleController::class
+            );
+
+            Route::get(
+                'exam-access-logs',
+                [ExamAccessLogController::class, 'index']
+            );
+
+            // Route::get(
+            //     'audit-logs',
+            //     [AuditLogController::class, 'index']
+            // );
+
+            Route::post(
+                'exam-attempts/{id}/re-permit',
+                [ExamAttemptController::class, 'rePermit']
+            );
+
+            //End Admin Route
+
+
+            //Teacher Route
+            Route::get(
+                'subjects',
+                [TeacherSubjectAssignmentController::class, 'mySubjects']
+            );
+
+            Route::get(
+                'questions',
+                [QuestionController::class, 'myQuestions']
+            );
+
+            Route::post(
+                'questions',
+                [QuestionController::class, 'store']
+            );
+
+            Route::put(
+                'questions/{id}',
+                [QuestionController::class, 'update']
+            );
+
+            Route::delete(
+                'questions/{id}',
+                [QuestionController::class, 'destroy']
+            );
+
+            Route::get("users/all-permissions",[UserController::class, "getPermissions"]);
+            Route::apiResource("users", UserController::class)->only(["store", "update", "index"]);
+            Route::patch("users/{id}/toggle-account", [UserController::class, "toggleStaffAccount"]);
+            Route::get("users/{id}/permissions", [UserController::class, "getUserPermission"]);
+            Route::put("users/{id}/save-permission", [UserController::class, "savePermission"]);
+
+            //End Teacher Route
+        });//end middleware
+
+
+    });//end staff prefix
+
+    Route::prefix('students')->group(function(){
+        //Route::get("exam/me");
+        //Route::get("exam/start");
+        //Route::get("exam/questions");
+        //Route::get("exam/attempt");
+        //Route::get("exam/attempt/{}");
+    });
+
+    Route::get('logout');
+});
+
+// Route::get("test-permission", function(){
+//     return response()->json(["data" => UserEnum::toSelectOptions(), "success" => true]);
+// });
+
+Route::get("building-permission", function(){
+    
+    return response()->json(["data" => UserEnum::values(), "success" => true]);
+});

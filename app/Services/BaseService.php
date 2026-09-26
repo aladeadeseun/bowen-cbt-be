@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Exception\AppException;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
@@ -11,6 +14,28 @@ abstract class BaseService
     protected Model $model;
 
     protected array $defaultRelations = [];
+
+    function __construct(private string $module, private array $permObject=[], private string $userType=''){}
+
+    protected function checkPermission(string $permType, bool $throwError=true){
+        
+        //I will need this for log later
+        request()->attributes->add(["action"=>["module"=>$this->module, "perm"=>$permType]]);
+
+        if(
+            User::isAdmin(userType:$this->userType) 
+            || 
+            (
+                isset($this->permObject[$this->module]) 
+                && in_array($permType, $this->permObject[$this->module])
+            )
+        ) return true;
+
+        if($throwError)
+            throw new AppException('You are not authorized to access resources.');
+
+        return false;
+    }
 
     public function paginate(
         int $perPage = 20,

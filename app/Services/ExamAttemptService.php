@@ -6,6 +6,7 @@ use App\Exception\AppException;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use Illuminate\Support\Facades\DB;
+use Carbon\CarbonInterface;
 
 class ExamAttemptService extends BaseService
 {
@@ -14,13 +15,22 @@ class ExamAttemptService extends BaseService
     ) {
         $this->model = $attempt;
 
-        $this->defaultRelations = [
-            'exam.subject',
-            'exam.schoolClass',
-            'student',
-            'answers.question',
-            'answers.questionOption',
-        ];
+        /**
+         * 'exam.subject',
+         * 'exam.schoolClass',
+         * 'student',
+         * 'answers.question',
+         * 'answers.questionOption',
+         */
+        $this->defaultRelations = [];
+    }
+
+    private function isOngoing(\Carbon\CarbonInterface $start, \Carbon\CarbonInterface $end): bool
+    {
+        $now = now();
+        
+        // Check if current time falls strictly between start and end time
+        return $now->between($start, $end);
     }
 
     public function startExam(
@@ -38,12 +48,7 @@ class ExamAttemptService extends BaseService
             ) {
                 $exam = Exam::findOrFail($examId);
 
-                if (
-                    !in_array(
-                        $exam->status,
-                        ['scheduled', 'ongoing']
-                    )
-                ) {
+                if (!$this->isOngoing($exam->starts_at, $exam->ends_at)) {
                     throw new AppException(
                         'This exam is not available.'
                     );
@@ -106,9 +111,7 @@ class ExamAttemptService extends BaseService
                     );
                 }
 
-                $score = $this->calculateScore(
-                    $attempt
-                );
+                $score = $this->calculateScore($attempt);
 
                 $totalMarks = $attempt
                     ->exam

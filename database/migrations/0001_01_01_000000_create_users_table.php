@@ -17,9 +17,6 @@ return new class extends Migration
             $table->string('email')
                 ->unique();
 
-            $table->timestamp('email_verified_at')
-                ->nullable();
-
             $table->string('password');
 
             $table->string('phone')
@@ -37,11 +34,9 @@ return new class extends Migration
             $table->string('last_login_ip', 45)
                 ->nullable();
 
-            $table->rememberToken();
-
             $table->timestamps();
 
-            $table->softDeletes();
+            $table->string("user_type", 70);
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

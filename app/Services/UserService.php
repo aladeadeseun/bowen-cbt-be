@@ -2,7 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Enums\Permissions\UserEnum;
+use App\Exception\AppException;
+use App\Models\Permission;
 use App\Models\User;
+use App\Utility\Helper;
+use App\Utility\UserAuthorization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -11,34 +17,36 @@ class UserService extends BaseService
     public function __construct(
         protected User $user
     ) {
+        parent::__construct(...Helper::getPermissionArg(ModuleEnum::USERS));
+
         $this->model = $user;
     }
 
-    public function paginateUsers(
-        int $perPage = 20,
-        ?string $search = null,
-        ?string $role = null
-    ) {
-        $query = $this->model->with('roles');
+    public function paginateUsers(Request $request) {
+        
+        $this->checkPermission(UserEnum::VIEW_USERS->value);
+
+        $search = $request->input('search');
+                
+        $query = $this->model->select();
 
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
             });
-        }
-
-        if ($role) {
-            $query->role($role);
         }
 
         return $query
             ->latest()
-            ->paginate($perPage);
+            ->paginate($this->getPerPage($request));
     }
 
     public function createUser(Request $request): User {
-        
+    
+        $this->checkPermission(UserEnum::CREATE_USERS->value);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'unique:users,email'],
@@ -59,6 +67,8 @@ class UserService extends BaseService
 
     public function updateUser(Request $request, string | int $id,): User {
 
+        $this->checkPermission(UserEnum::EDIT_USERS->value);
+
         $user = $this->model->findOrFail($id);
 
         $data = $request->validate([
@@ -70,5 +80,114 @@ class UserService extends BaseService
         $user->update($data);
 
         return $user->fresh();
+    }
+
+    function toggleStaffAccount(Request $request, string $id){
+
+        $currentUser = $request->user();
+
+        $this->checkPermission(permType:UserEnum::EDIT_USERS->value);
+        
+        $id = Helper::isNumeric($id);
+
+        if($id == $currentUser->id) throw new AppException("You cannot update your data by yourself.");
+
+        $user = User::findOrFail($id);
+
+        $user->active = !$user->active;
+
+        $user->save();
+
+        return $user;
+    }
+
+    function savePermission(Request $request, string $id){
+        
+        //$permissions
+        $this->checkPermission(UserEnum::USER_PERMISSION->value);
+
+        $currentUser = $request->user();
+        
+
+        $id = Helper::isNumeric($id);
+
+        if($currentUser->id == $id) throw new AppException(
+            "You are not authorized to add permission to your account."
+        );
+
+        $user = User::findOrFail($id);
+
+        $userModPerm = $request->input('mod_perms');
+
+        if(!is_array($userModPerm)){
+            throw new AppException("Invalid user permission(s)");
+        }
+
+        //I want to be able to filter out module with empty permission that is why I need to create this variable
+        $validModPerm = [];
+
+        if(count($userModPerm) > 0){
+            
+            //I need to turn this array to object for easy validation
+            $permAsObject = [];
+            
+            foreach(UserAuthorization::getAllPermission() as $modPerms){
+                $permAsObject[$modPerms['module']] = $modPerms['permissions'];
+            }
+
+            foreach($userModPerm as $mod => $permissions){
+                if(!isset($permAsObject[$mod])){
+                    throw new AppException("Invalid module ".$mod);
+                }
+                if(!is_array($permissions)){
+                    throw new AppException("Invalid permission in ".$mod);
+                }
+                //This filter out module with empty permission
+                if(count($permissions) < 1) continue;
+
+                //Add module to list 
+                if(!isset($validModPerm[$mod]))
+                    $validModPerm[$mod] = [];
+
+                foreach($permissions as $p){
+                    //isset($permAsObject[$mod][$p])
+                    if(!in_array($p, $permAsObject[$mod])){
+                        throw new AppException("Invalid permission ".$p." in ".$mod);
+                    }
+                    //save permission 
+                    $validModPerm[$mod][] = $p;
+                }//end foreach
+            }//end foreach
+        }
+
+        Permission::updateOrCreate(
+                ['user_id' => $user->id], // condition
+                [
+                    'content' => json_encode($validModPerm),
+                    'user_id' => $user->id,
+                ]
+            );
+        //$userIn
+        //$permissions = UserAuthorization::getAllPermission()
+        //"User account successfully ".($user->active ? "enabled" : "disabled")
+
+        return (object)$validModPerm;
+    }
+
+
+    function getPermissions(Request $request){
+        $this->checkPermission(UserEnum::USER_PERMISSION->value);
+
+        return UserAuthorization::getAllPermission();
+    }
+
+    function getUserPermission(Request $request, string $id){
+        $this->checkPermission(UserEnum::USER_PERMISSION->value);
+
+        $permission = Permission::select("content")->where("user_id", $id)->limit(1)->first();
+
+        if(!$permission || !$permission->content) return (object)[];
+
+        return json_decode($permission->content, null);
     }
 }

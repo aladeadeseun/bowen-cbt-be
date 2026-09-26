@@ -3,6 +3,7 @@
 namespace App\Utility;
 
 use App\Exception\AppException;
+use Illuminate\Http\Request;
 
 class Helper{
     static function jsonError (
@@ -19,6 +20,17 @@ class Helper{
             $status,
             $headers
         );
+    }
+
+    static function getPermissionArg(mixed $module){
+        
+        $request = request();
+
+        return [
+            $module->value,
+            $request->attributes->get("perm", []),
+            $request->user()->user_type
+        ];
     }
 
     public static function isNumeric(mixed $id, ?bool $throwException=true)

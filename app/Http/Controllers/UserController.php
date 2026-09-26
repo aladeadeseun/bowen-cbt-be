@@ -16,11 +16,7 @@ class UserController extends Controller
     public function index(Request $request)
     {
         return ApiResponse::paginated(
-            $this->service->paginateUsers(
-                min((int) $request->input('per_page', 20), 100),
-                $request->input('search'),
-                $request->input('role')
-            )
+            $this->service->paginateUsers($request)
         );
     }
 
@@ -44,6 +40,39 @@ class UserController extends Controller
         return ApiResponse::success(
             $this->service->updateUser($request, $id),
             'User updated successfully.'
+        );
+    }
+
+    function toggleStaffAccount(Request $request, string $id){
+        $user = $this->service->toggleStaffAccount($request, $id);
+
+        return ApiResponse::success(
+            $user, "User account successfully ".($user->active ? "enabled" : "disabled")
+        );
+    }
+
+    function savePermission(Request $request, string $id){
+        return ApiResponse::success(
+            $this->service->savePermission($request, $id),
+            "User permission successfully saved"
+        );
+        
+        //$this->successResponse(...$this->userService->savePermission($request, $id));
+    }
+
+
+    function getPermissions(Request $request){
+        return ApiResponse::success(
+            $this->service->getPermissions($request),
+            "Permission successfully retrieved"
+        );
+        //return $this->successResponse(...);
+    }
+
+    function getUserPermission(Request $request, string $id){
+        return ApiResponse::success(
+            $this->service->getUserPermission($request, $id),
+            "User permission successfully retrieved"
         );
     }
 }
