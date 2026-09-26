@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\UserEnum;
+use App\Enums\UserType;
 use App\Exception\AppException;
 use App\Models\Permission;
 use App\Models\User;
@@ -28,7 +29,7 @@ class UserService extends BaseService
 
         $search = $request->input('search');
                 
-        $query = $this->model->select();
+        $query = $this->model->select()->where('user_type', "<>", UserType::ADMIN->value);
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -94,7 +95,7 @@ class UserService extends BaseService
 
         $user = User::findOrFail($id);
 
-        $user->active = !$user->active;
+        $user->is_active = !$user->is_active;
 
         $user->save();
 

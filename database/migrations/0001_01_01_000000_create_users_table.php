@@ -19,6 +19,8 @@ return new class extends Migration
 
             $table->string('password');
 
+            $table->boolean('change_psd')->default(false);
+
             $table->string('phone')
                 ->nullable();
 

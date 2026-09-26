@@ -19,7 +19,7 @@ class HasChangePasswordAndAccountActive
         //get user
         $user = Auth::user();
 
-        if(!$user->active){
+        if(!$user->is_active){
             return response()->json([
                 "message"=>"Your account is no longer active.", "success"=>false
             ], 400);
@@ -27,7 +27,9 @@ class HasChangePasswordAndAccountActive
 
         //if the staff is yet to change his or password, don't allow user to continue
         if(!$user->change_psd){
-            return response()->json(["message"=>"You need to change your password first.", "success"=>false], 400);
+            return response()->json([
+                "message"=>"You need to change your password first.", "success"=>false
+            ], 400);
         }
 
         //add permission to request

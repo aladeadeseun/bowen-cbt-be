@@ -21,7 +21,7 @@ class LogAdminActivity
         $user = $request->user();
         $method = $request->method();
         // Only log authenticated admins
-        if ($user && $user->isStaff() && strtoupper($method) !== "GET" && !User::isAdmin($user->user_type)) {
+        if ($user && User::isStaff($user->user_type) && strtoupper($method) !== "GET" && !User::isAdmin($user->user_type)) {
 
             // Prevent logging sensitive fields
             $payload = $request->except([

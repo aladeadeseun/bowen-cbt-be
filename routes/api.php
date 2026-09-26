@@ -1,24 +1,23 @@
 <?php
 
-use App\Enums\ModuleEnum;
-use App\Http\Controllers\Api\AcademicSessionController;
-use App\Http\Controllers\Api\ExamAccessLogController;
-use App\Http\Controllers\Api\ExamAttemptController;
-use App\Http\Controllers\Api\ExamIpRuleController;
-use App\Http\Controllers\Api\SchoolClassController;
-use App\Http\Controllers\Api\StudentController;
-use App\Http\Controllers\Api\StudentEnrollmentController;
-use App\Http\Controllers\Api\StudentSubjectController;
-use App\Http\Controllers\Api\SubjectController;
-use App\Http\Controllers\Api\TeacherSubjectAssignmentController;
-use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\AcademicSessionController;
+use App\Http\Controllers\ExamAccessLogController;
+use App\Http\Controllers\ExamAttemptController;
+use App\Http\Controllers\ExamIpRuleController;
+use App\Http\Controllers\SchoolClassController;
+use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentEnrollmentController;
+use App\Http\Controllers\StudentSubjectController;
+use App\Http\Controllers\SubjectController;
+use App\Http\Controllers\TeacherSubjectAssignmentController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\ExamCredentialController;
 use App\Http\Controllers\ExamQuestionController;
-use App\Utility\UserAuthorization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Enums\Permissions\UserEnum;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ExamController;
+use App\Http\Controllers\QuestionController;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -26,12 +25,14 @@ Route::get('/user', function (Request $request) {
 
 //Route::prefix('admin')
 
-Route::get("login");
+Route::post("login", [AuthController::class, "login"]);
 
-Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
+Route::middleware(['auth:sanctum'])->group(function () {
 
     Route::get(uri:"logout", action:[AuthController::class, "logout"]);    
     Route::get(uri:"current-user", action:[AuthController::class, "currentUser"]);
+    Route::post(uri:"change-password", action:[AuthController::class, "changePassword"]);
+    Route::get(uri:"logout", action:[AuthController::class, "logout"]);
     
     //Route::middleware(['add.perm.to.req', 'log.admin.activity'])
     Route::prefix('staffs')->group(function(){
@@ -204,13 +205,4 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
     });
 
     Route::get('logout');
-});
-
-// Route::get("test-permission", function(){
-//     return response()->json(["data" => UserEnum::toSelectOptions(), "success" => true]);
-// });
-
-Route::get("building-permission", function(){
-    
-    return response()->json(["data" => UserEnum::values(), "success" => true]);
 });

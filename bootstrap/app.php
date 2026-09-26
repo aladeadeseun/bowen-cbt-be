@@ -31,13 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'jwt.cookie' => JwtCookieParser::class,
             'log.admin.activity' => LogAdminActivity::class,
             'verify.email.change.psd' => HasChangePasswordAndAccountActive::class,
             'add.perm.to.req'=>AddPermissionToRequest::class
-        ])->priority([
-            JwtCookieParser::class,
-            Authenticate::class
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
