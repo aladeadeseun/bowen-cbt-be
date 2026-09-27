@@ -59,11 +59,11 @@ class StudentService extends BaseService
     public function createStudent(Request $request): Student
     {
         $data = $request->validate([
-            'student_number' => [
+            'addmission_number' => [
                 'required',
                 'string',
                 'max:50',
-                'unique:students,student_number',
+                'unique:students,addmission_number',
             ],
             'first_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],

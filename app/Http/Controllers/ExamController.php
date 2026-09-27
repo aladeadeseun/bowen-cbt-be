@@ -18,7 +18,7 @@ class ExamController extends Controller
         );
     }
 
-    function createExam(Request $request){
+    function store(Request $request){
         //academic_session_id
         //class_id
         //subject_id
@@ -38,7 +38,7 @@ class ExamController extends Controller
         );
     }
 
-    function updateExam(Request $request, string | int $id){
+    function update(Request $request, string | int $id){
     
         return ApiResponse::success(
             $this->service->updateExam($request, $id),

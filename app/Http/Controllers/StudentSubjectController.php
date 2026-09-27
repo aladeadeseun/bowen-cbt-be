@@ -20,7 +20,7 @@ class StudentSubjectController extends Controller
         );
     }
 
-    public function assignSubjectToStudent(Request $request, string | int $id)
+    public function assignSubjectToStudent(Request $request)
     {
         //student_enrollment_id
         //subject_id

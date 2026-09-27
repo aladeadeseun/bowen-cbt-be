@@ -117,7 +117,7 @@ class StudentEnrollmentService extends BaseService
     }
 
     public function withdraw(
-        int $id
+        Request $request, int $id
     ): StudentEnrollment {
         $enrollment = $this->model->findOrFail($id);
 

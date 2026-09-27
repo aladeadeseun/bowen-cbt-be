@@ -33,4 +33,11 @@ class StudentEnrollmentController extends Controller
             $this->service->getEnrollments($request)
         );
     }
+
+    function withdraw(Request $request, string | int $id){
+        return ApiResponse::success(
+            $this->service->withdraw($request, $id),
+            "Student enrollment successfully withdraw"
+        );
+    }
 }

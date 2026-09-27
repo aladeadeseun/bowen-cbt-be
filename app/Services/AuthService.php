@@ -22,21 +22,25 @@ class AuthService extends BaseService{
         parent::__construct(ModuleEnum::NONE->value);
     }
 
+    private function getAuthPermission(User $user){
+        $isStaff = User::isAdminOrStaff($user->user_type);
+
+        return (
+            $isStaff 
+            ? UserAuthorization::getUserPermission(
+                UserAuthorization::getCurrentUserPermission($user->id, $isStaff),
+                $user->user_type
+            ) 
+            : []
+        );
+    }
+
     function currentUser(){
         $user = Auth::user();
 
-        $isStaff = User::isAdminOrStaff($user->user_type);
-
         return [
             "user"      => $user,
-            "authPerms" =>(
-                    $isStaff 
-                    ? UserAuthorization::getUserPermission(
-                        UserAuthorization::getCurrentUserPermission($user->id, $isStaff),
-                        $user->user_type
-                    ) 
-                    : []
-                )
+            "authPerms" => $this->getAuthPermission($user)
         ];
     }
 
@@ -61,10 +65,11 @@ class AuthService extends BaseService{
         }
 
         //dd($user);
-
+        //$isStaff = User::isAdminOrStaff($user->user_type);
         return [
             'user' => $user, 
-            'token' => $user->createToken($device, ["*"])->plainTextToken
+            'token' => $user->createToken($device, ["*"])->plainTextToken,
+            "authPerms" => $this->getAuthPermission($user)
         ];
     }
 

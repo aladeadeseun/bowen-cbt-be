@@ -26,4 +26,10 @@ class TeacherSubjectAssignmentController extends Controller
             'Subject successfully assigned.'
         );
     }
+
+    function mySubjects(Request $request){
+        return ApiResponse::paginated(
+            $this->service->teacherSubjects($request)
+        );
+    }
 }

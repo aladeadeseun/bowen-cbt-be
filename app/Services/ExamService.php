@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Enums\Permissions\ExamEnum;
 use App\Exception\AppException;
 use App\Models\Exam;
 use App\Utility\Helper;
@@ -14,6 +16,9 @@ class ExamService extends BaseService
     public function __construct(
         protected Exam $exam
     ) {
+        
+        parent::__construct(...Helper::getPermissionArg(ModuleEnum::EXAM));
+
         $this->model = $exam;
 
         $this->defaultRelations = [
@@ -42,6 +47,8 @@ class ExamService extends BaseService
 
     public function paginateExams(Request $request) {
         
+        $this->checkPermission(ExamEnum::VIEW_EXAM->value);
+
         $query = $this->model->with([
             'academicSession',
             'schoolClass',
@@ -69,6 +76,8 @@ class ExamService extends BaseService
 
     public function createExam(Request $request): Exam {
 
+        $this->checkPermission(ExamEnum::CREATE_EXAM->value);
+
         $data = $this->validateInput($request);
 
         $exists = $this->model->where(
@@ -89,6 +98,8 @@ class ExamService extends BaseService
     }
 
     public function updateExam(Request $request, int $id): Exam {
+
+        $this->checkPermission(ExamEnum::EDIT_EXAM->value);
 
         $data = $this->validateInput($request);
 
@@ -113,10 +124,9 @@ class ExamService extends BaseService
         return $exam->fresh();
     }
 
-    public function addQuestion(
-        Request $request,
-        string | int $examId,
-    ): Exam {
+    public function addQuestion(Request $request, string | int $examId): Exam {
+
+        $this->checkPermission(ExamEnum::ADD_QUESTION->value);
 
         $exam = $this->model->findOrFail($examId);
 

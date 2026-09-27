@@ -19,9 +19,13 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\QuestionController;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+// Route::get('/user', function (Request $request) {
+//     return $request->user();
+// })->middleware('auth:sanctum');
+
+Route::get("/", function(Request $request){
+    return response()->json(["success"=>true, "message"=>"Hello world"]);
+});
 
 //Route::prefix('admin')
 
@@ -96,39 +100,69 @@ Route::middleware(['auth:sanctum'])->group(function () {
                 SubjectController::class
             );
 
-            Route::apiResource(
+            // Route::apiResource(
+            //     'student-subjects',
+            //     StudentSubjectController::class
+            // );
+
+            Route::get(
                 'student-subjects',
-                StudentSubjectController::class
+                [StudentSubjectController::class, 'studentSubject']
             );
 
-            Route::apiResource(
+            Route::post(
+                'student-subjects',
+                [StudentSubjectController::class, 'assignSubjectToStudent']
+            );
+
+            Route::delete(
+                'student-subjects/{id}',
+                [StudentSubjectController::class, "deleteSubjectAssignToStudent"]
+            );
+
+            Route::get(
                 'teacher-subject-assignments',
-                TeacherSubjectAssignmentController::class
+                [TeacherSubjectAssignmentController::class, "index"]
+            );
+
+            Route::post(
+                'teacher-subject-assignments',
+                [TeacherSubjectAssignmentController::class, "assignTeacher"]
             );
 
             Route::apiResource(
                 'questions',
                 QuestionController::class
-            );
+            )->only(["index", "store", 'update']);
 
             Route::apiResource(
                 'exams',
                 ExamController::class
+            )->only(["index", "store", "update"]);
+
+            Route::put(
+                'exams/{id}/add-question',
+                [ExamController::class, 'addQuestionToExam']
             );
 
-            Route::post(
-                'exams/{id}/publish',
-                [ExamController::class, 'publish']
-            );
+            // Route::post(
+            //     'exams/{id}/publish',
+            //     [ExamController::class, 'publish']
+            // );
 
-            Route::post(
-                'exams/{id}/cancel',
-                [ExamController::class, 'cancel']
-            );
+            // Route::post(
+            //     'exams/{id}/cancel',
+            //     [ExamController::class, 'cancel']
+            // );
 
             Route::apiResource(
                 'exam-questions',
                 ExamQuestionController::class
+            )->only(["index", "update"]);
+
+            Route::get(
+                'exam-credentials',
+                [ExamCredentialController::class, 'getCredentials']
             );
 
             Route::post(
@@ -136,15 +170,15 @@ Route::middleware(['auth:sanctum'])->group(function () {
                 [ExamCredentialController::class, 'generate']
             );
 
-            Route::post(
-                'exam-credentials/{id}/revoke',
-                [ExamCredentialController::class, 'revoke']
+            Route::patch(
+                'exam-credentials/{id}/toggle',
+                [ExamCredentialController::class, 'toggle']
             );
 
             Route::apiResource(
                 'exam-ip-rules',
                 ExamIpRuleController::class
-            );
+            )->only(["index", "store", "destroy"]);
 
             Route::get(
                 'exam-access-logs',
@@ -166,29 +200,29 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
             //Teacher Route
             Route::get(
-                'subjects',
+                'teachers/subjects',
                 [TeacherSubjectAssignmentController::class, 'mySubjects']
             );
 
-            Route::get(
-                'questions',
-                [QuestionController::class, 'myQuestions']
-            );
+            // Route::get(
+            //     'questions',
+            //     [QuestionController::class, 'myQuestions']
+            // );
 
-            Route::post(
-                'questions',
-                [QuestionController::class, 'store']
-            );
+            // Route::post(
+            //     'questions',
+            //     [QuestionController::class, 'store']
+            // );
 
-            Route::put(
-                'questions/{id}',
-                [QuestionController::class, 'update']
-            );
+            // Route::put(
+            //     'questions/{id}',
+            //     [QuestionController::class, 'update']
+            // );
 
-            Route::delete(
-                'questions/{id}',
-                [QuestionController::class, 'destroy']
-            );
+            // Route::delete(
+            //     'questions/{id}',
+            //     [QuestionController::class, 'destroy']
+            // );
 
             Route::get("users/all-permissions",[UserController::class, "getPermissions"]);
             Route::apiResource("users", UserController::class)->only(["store", "update", "index"]);

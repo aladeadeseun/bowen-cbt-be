@@ -15,7 +15,11 @@ abstract class BaseService
 
     protected array $defaultRelations = [];
 
-    function __construct(private string $module, private array $permObject=[], private string $userType=''){}
+    function __construct(
+        private string $module = ModuleEnum::NONE->value, 
+        private array $permObject = [], 
+        private string $userType = ''
+    ){}
 
     protected function checkPermission(string $permType, bool $throwError=true){
         

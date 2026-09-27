@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Enums\Permissions\ExamManagementEnum;
 use App\Exception\AppException;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
+use App\Utility\Helper;
 use Illuminate\Support\Facades\DB;
 use Carbon\CarbonInterface;
 
@@ -13,6 +16,9 @@ class ExamAttemptService extends BaseService
     public function __construct(
         protected ExamAttempt $attempt
     ) {
+        parent::__construct(
+            ...Helper::getPermissionArg(ModuleEnum::EXAM_MANAGEMENT)
+        );
         $this->model = $attempt;
 
         /**
@@ -158,6 +164,9 @@ class ExamAttemptService extends BaseService
     public function rePermit(
         int $attemptId
     ): ExamAttempt {
+
+        $this->checkPermission(ExamManagementEnum::RE_PERMIT->value);
+
         $attempt = $this->model
             ->findOrFail($attemptId);
 

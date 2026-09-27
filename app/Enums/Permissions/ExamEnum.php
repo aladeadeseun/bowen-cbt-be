@@ -11,6 +11,5 @@ enum ExamEnum: string
     case VIEW_EXAM = 'view exam';
     case CREATE_EXAM = 'create exam';
     case EDIT_EXAM = 'edit Exam';
-    case GENERATE_CREDENTIAL = "generate exam credentials";
-    case REVOKE_CREDENTIAL = "revoke exam credentials";
+    case ADD_QUESTION = "Add Question";
 }

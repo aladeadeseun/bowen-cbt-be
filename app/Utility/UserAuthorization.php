@@ -1,8 +1,18 @@
 <?php
 namespace App\Utility;
 
-use App\Enums\ExamStatus;
 use App\Enums\ModuleEnum;
+use App\Enums\Permissions\AuditEnum;
+use App\Enums\Permissions\ClassesEnum;
+use App\Enums\Permissions\ExamCredentialEnum;
+use App\Enums\Permissions\ExamEnum;
+use App\Enums\Permissions\ExamManagementEnum;
+use App\Enums\Permissions\IpManagementEnum;
+use App\Enums\Permissions\QuestionEnum;
+use App\Enums\Permissions\ResultEnum;
+use App\Enums\Permissions\StudentEnum;
+use App\Enums\Permissions\SubjectEnum;
+use App\Enums\Permissions\TeacherEnum;
 use App\Enums\Permissions\UserEnum;
 use App\Models\Permission;
 use App\Models\User;
@@ -11,12 +21,24 @@ use App\Models\User;
 
 class UserAuthorization {
 
-    static function getModPerm(string $mod){
+    static function getModulePermissionHelper(string $mod){
+        //Users, Students, Teachers, Classes, Subjects, Questions, Exams,
+        //Exam Credentials, Exam Management, IP Management, Results,
+        //Audit, Exam Access Log
         return match ($mod) {
-            'Users' => UserEnum::values(), 
-            'manager' => ['catalog:*', 'inventory:*', 'sales:*', 'purchases:*', 'reports:*'], 
-            'storekeeper' => ['inventory:*', 'purchases:*'], 
-            default => []
+            'Users'             => UserEnum::values(), 
+            'Students'          => StudentEnum::values(), 
+            'Teachers'          => TeacherEnum::values(),
+            'Classes'           => ClassesEnum::values(),
+            'Subjects'          => SubjectEnum::values(),
+            'Questions'         => QuestionEnum::values(),
+            'Exams'             => ExamEnum::values(),
+            'Exam Management'   => ExamManagementEnum::values(),
+            'IP Management'     => IpManagementEnum::values(),
+            'Results'           => ResultEnum::values(),
+            'Audit'             => AuditEnum::values(),
+            'Exam Credentials'  => ExamCredentialEnum::values(),
+            default             => []
         };
     }
 
@@ -28,6 +50,8 @@ class UserAuthorization {
         
         foreach(ModuleEnum::values() as $mod){
 
+            if(!$mod) continue;
+
             $hasMod = isset($userModuleWithPermission[$mod]);
 
             $isAdmin = User::isAdmin($userType);
@@ -35,8 +59,19 @@ class UserAuthorization {
             $output[] = [
                 "module" => $mod,
                 "permissions" => array_map(
-                    fn($val) => ["type" => $val, "assigned" => ($isAdmin ? true : ($hasMod ? in_array($val, $userModuleWithPermission[$mod]) : false))], 
-                    static::getModPerm($mod)
+                    fn($val) => [
+                        "type" => $val, 
+                        "assigned" => (
+                            $isAdmin 
+                            ? true 
+                            : (
+                                $hasMod 
+                                ? in_array($val, $userModuleWithPermission[$mod]) 
+                                : false
+                            )
+                        )
+                    ], 
+                    static::getModulePermissionHelper($mod)
                 ),
             ];
         }

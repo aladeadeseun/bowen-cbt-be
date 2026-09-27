@@ -15,16 +15,6 @@ class ExamAccessLogController extends Controller
 
     public function index(Request $request)
     {
-        return ApiResponse::paginated(
-            $this->service->paginateLogs(
-                min(
-                    (int) $request->input('per_page', 50),
-                    100
-                ),
-                $request->input('exam_id'),
-                $request->input('student_id'),
-                $request->input('event')
-            )
-        );
+        return ApiResponse::paginated($this->service->paginateLogs($request));
     }
 }

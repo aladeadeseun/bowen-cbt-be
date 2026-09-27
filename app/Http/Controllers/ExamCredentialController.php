@@ -19,7 +19,7 @@ class ExamCredentialController extends Controller
         );
     }
 
-    function generateCredential(Request $request, string | int $exam_id){
+    function generate(Request $request, string | int $exam_id){
         $this->service->generateCredential($exam_id);
         return ApiResponse::success(
             null,
@@ -27,7 +27,7 @@ class ExamCredentialController extends Controller
         );
     }
 
-    function toggleCredential(Request $request, string | int $exam_id){
+    function toggle(Request $request, string | int $exam_id){
         return ApiResponse::success(
             $this->service->toggleCredential($exam_id),
             "Exam credential successfully toggled"

@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Enums\Permissions\ExamCredentialEnum;
 use App\Exception\AppException;
 use App\Models\Exam;
 use App\Models\ExamCredential;
 use App\Models\StudentEnrollment;
+use App\Utility\Helper;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +16,10 @@ use Illuminate\Support\Facades\DB;
 class ExamCredentialService extends BaseService
 {
     public function __construct(protected ExamCredential $credential) {
+        parent::__construct(
+            ...Helper::getPermissionArg(ModuleEnum::EXAM_CREDENTIALS)
+        );
+
         $this->model = $credential;
 
         $this->defaultRelations = [
@@ -21,7 +28,7 @@ class ExamCredentialService extends BaseService
         ];
     }
 
-    private function generate(int $examId, array $studentIds): array {
+    private function generate(array $studentIds): array {
         $output = [];
 
         foreach($studentIds as $stdId){
@@ -55,6 +62,8 @@ class ExamCredentialService extends BaseService
 
     public function toggleCredential(int $id): ExamCredential {
 
+        $this->checkPermission(ExamCredentialEnum::TOGGLE_CREDENTIAL->value);
+
         $credential = $this->model->findOrFail($id);
 
         $credential->update(['is_active' => $credential->is_active]);
@@ -63,6 +72,9 @@ class ExamCredentialService extends BaseService
     }
 
     function generateCredential(string | int $examId){
+        
+        $this->checkPermission(ExamCredentialEnum::GENERATE_CREDENTIAL->value);
+
         $exam = Exam::findOrFail($examId);
 
         if($exam->has_credentials){
@@ -77,7 +89,7 @@ class ExamCredentialService extends BaseService
         
         //upsert
         //upsert
-        $output = $this->generate($examId, $studentIds);
+        $output = $this->generate($studentIds);
 
         DB::transaction(function() use($output, $exam) {
             $exam->credentials()->create($output);
@@ -89,6 +101,9 @@ class ExamCredentialService extends BaseService
     }
 
     function getCredential(string | int $examId){
+        
+        $this->checkPermission(ExamCredentialEnum::VIEW_EXAM_CREDENTIAL->value);
+
         return $this->model->with(["student:id,firstname,lastname"])
             ->where("exam_id", $examId)->get()->map(function($cred){
                 $out = $cred->toArray();

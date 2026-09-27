@@ -13,13 +13,11 @@ return new class extends Migration
 
             $table->foreignId('exam_id')
                 ->nullable()
-                ->constrained()
-                ->nullOnDelete();
+                ->constrained();
 
             $table->foreignId('student_id')
                 ->nullable()
-                ->constrained()
-                ->nullOnDelete();
+                ->constrained();
 
             $table->string('ip_address', 45);
 

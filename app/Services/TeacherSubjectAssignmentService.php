@@ -88,4 +88,11 @@ class TeacherSubjectAssignmentService extends BaseService
 
         return $this->model->create($data);
     }
+
+    function teacherSubjects(Request $request){
+        $currentTeacherId = $request->user()->id;
+
+        return $this->model->select()->where("teacher_id", $currentTeacherId)
+            ->latest()->paginate($this->getPerPage($request));
+    }
 }

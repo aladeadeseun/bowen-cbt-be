@@ -12,13 +12,13 @@ class ExamQuestionController extends Controller
         protected ExamQuestionService $service
     ) {}
 
-    function getExamQuestion(Request $request, string | int $exam_id){
+    function index(Request $request, string | int $exam_id){
         return ApiResponse::paginated(
             $this->service->paginateExamQuestions($request, $exam_id)
         );
     }
 
-    function addExamQuestion(Request $request, string | int $exam_id){
+    function update(Request $request, string | int $exam_id){
         return ApiResponse::success(
             $this->service->addQuestionToExam($request, $exam_id)
         );
