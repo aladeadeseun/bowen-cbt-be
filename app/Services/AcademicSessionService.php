@@ -53,10 +53,16 @@ class AcademicSessionService extends BaseService
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
             'is_current' => ['boolean'],
-            'is_active' => ['boolean'],
         ]);
 
-        return $this->createWithUnique($data, "name", $data['name']);
+        //set all previous session as not current
+        if($data['is_current']){
+            $this->model->update(['is_current' => false]);
+        }
+
+        $created =  $this->createWithUnique($data, "name", $data['name']);
+
+        return $created->fresh();
     }
 
     public function updateSession(
@@ -78,17 +84,21 @@ class AcademicSessionService extends BaseService
             'starts_at' => ['sometimes', 'date'],
             'ends_at' => ['sometimes', 'date'],
             'is_current' => ['sometimes', 'boolean'],
-            'is_active' => ['sometimes', 'boolean'],
         ]);
+
+        //set all previous session as not current
+        if($data['is_current']){
+            $this->model
+            ->whereKeyNot($id)
+            ->update(['is_current' => false]);
+        }
 
         $session->update($data);
 
         return $session->fresh();
     }
 
-    public function setCurrent(
-        int $id
-    ): AcademicSession {
+    public function setCurrent(int $id): AcademicSession {
         
         $this->checkPermission(AcademicSessionEnum::SET_CURRENT_ACADEMIC_SESSION->value);
 
@@ -98,10 +108,7 @@ class AcademicSessionService extends BaseService
             ->whereKeyNot($id)
             ->update(['is_current' => false]);
 
-        $session->update([
-            'is_current' => true,
-            'is_active' => true,
-        ]);
+        $session->update(['is_current' => true,]);
 
         return $session->fresh();
     }

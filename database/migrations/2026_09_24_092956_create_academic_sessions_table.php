@@ -17,7 +17,6 @@ return new class extends Migration
             $table->date('ends_at');
 
             $table->boolean('is_current')->default(false);
-            $table->boolean('is_active')->default(true);
 
             $table->timestamps();
 

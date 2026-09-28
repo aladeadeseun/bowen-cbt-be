@@ -53,7 +53,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
                 AcademicSessionController::class
             );
 
-            Route::post(
+            Route::patch(
                 'academic-sessions/{id}/set-current',
                 [AcademicSessionController::class, 'setCurrent']
             );
