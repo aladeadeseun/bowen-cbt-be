@@ -36,7 +36,6 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get(uri:"logout", action:[AuthController::class, "logout"]);    
     Route::get(uri:"current-user", action:[AuthController::class, "currentUser"]);
     Route::post(uri:"change-password", action:[AuthController::class, "changePassword"]);
-    Route::get(uri:"logout", action:[AuthController::class, "logout"]);
     
     //Route::middleware(['add.perm.to.req', 'log.admin.activity'])
     Route::prefix('staffs')->group(function(){
@@ -243,6 +242,4 @@ Route::middleware(['auth:sanctum'])->group(function () {
         //Route::get("exam/attempt");
         //Route::get("exam/attempt/{}");
     });
-
-    Route::get('logout');
 });

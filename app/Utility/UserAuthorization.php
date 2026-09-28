@@ -2,6 +2,7 @@
 namespace App\Utility;
 
 use App\Enums\ModuleEnum;
+use App\Enums\Permissions\AcademicSessionEnum;
 use App\Enums\Permissions\AuditEnum;
 use App\Enums\Permissions\ClassesEnum;
 use App\Enums\Permissions\ExamCredentialEnum;
@@ -26,6 +27,7 @@ class UserAuthorization {
         //Exam Credentials, Exam Management, IP Management, Results,
         //Audit, Exam Access Log
         return match ($mod) {
+            'Academic Session'  => AcademicSessionEnum::values(),
             'Users'             => UserEnum::values(), 
             'Students'          => StudentEnum::values(), 
             'Teachers'          => TeacherEnum::values(),

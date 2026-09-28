@@ -48,13 +48,13 @@ class AuthService extends BaseService{
     {
         ///extract();
         $password = $request->input("password");
-        $identifier = $request->input('identifier');
+        $email = $request->input('email');
 
         $device = "cbt-app";
 
-        if(!$password || !$identifier) throw new AppException("The supplied credentials are invalid.");
+        if(!$password || !$email) throw new AppException("The supplied credentials are invalid.");
 
-        $user = User::where('email', $identifier)->orWhere("phone", $identifier)->first();
+        $user = User::where('email', $email)->first();
 
         if (!$user || !Hash::check($password, $user->password)) {
             throw new AppException('The supplied credentials are invalid.');
@@ -64,11 +64,19 @@ class AuthService extends BaseService{
             throw new AppException('Account revoked, contact admin.');
         }
 
+        // 1. Define when it expires (e.g., 1 day from now)
+        $expiresAt = now()->addDays(1);
+
         //dd($user);
         //$isStaff = User::isAdminOrStaff($user->user_type);
         return [
             'user' => $user, 
-            'token' => $user->createToken($device, ["*"])->plainTextToken,
+            // 2. Generate the token with the expiration
+            'token' => $user->createToken($device, ["*"], $expiresAt)->plainTextToken,
+            // Return as a Unix timestamp (seconds)
+            //'expires_at_timestamp' => $expiresAt->timestamp, 
+            // Or in milliseconds if your frontend countdown timer needs it:
+            'expiresAtMs' => $expiresAt->timestamp,
             "authPerms" => $this->getAuthPermission($user)
         ];
     }
