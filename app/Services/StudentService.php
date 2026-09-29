@@ -22,23 +22,25 @@ class StudentService extends BaseService
 
         $query = $this->model
         ->with([
-            'enrollments.academicSession',
-            'enrollments.schoolClass',
+            'latestEnrollment.academicSession:id,name',
+            'latestEnrollment.class:id,name',
         ]);
 
-        $enrollment_id = Helper::isNumeric($request->input('enrollment_id'), false);
+        // Filter by Active Enrollment Session & Class
+        $academicSessionId  = Helper::isNumeric($request->input('academic_session_id'), false);
+        $classId            = Helper::isNumeric($request->input('class_id'), false);
 
-        /**
-         * // Filter by session through relation
-         * $query->whereHas('studentAdmission.admission', function($query) use ($session) {
-         *      $query->where("session", '=', $session);
-         * });
-         */
-
-        if($enrollment_id){
-            $query->whereHas("enrollments.academicSession", function($q) use ($enrollment_id) {
-                $q->where("id", $enrollment_id);
+        if($academicSessionId || $classId){
+            $query->whereHas('latestEnrollment', function ($q) use ($academicSessionId, $classId) {
+                if ($academicSessionId) {
+                    $q->where('academic_session_id', $academicSessionId);
+                }
+                if ($classId) {
+                    $q->where('class_id', $classId);
+                }
             });
+
+
         }
         
         $search = $request->input('search');
@@ -73,7 +75,6 @@ class StudentService extends BaseService
             'phone' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:150'],
             'address' => ['nullable', 'string', 'max:300'],
-            'is_active' => ['boolean'],
             'class_id' => ["required", 'integer', 'exists:classes,id'],
             'academic_session_id' => ["required", 'integer', 'exists:academic_sessions,id'],
         ]);
@@ -94,10 +95,7 @@ class StudentService extends BaseService
         });
     }
 
-    public function updateStudent(
-        int $id,
-        Request $request
-    ): Student {
+    public function updateStudent(int $id, Request $request): Student {
         
         $student = $this->model->findOrFail($id);
 

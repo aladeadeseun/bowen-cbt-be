@@ -49,7 +49,10 @@ class AcademicSessionService extends BaseService
         $this->checkPermission(AcademicSessionEnum::CREATE_ACADEMIC_SESSION->value);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+            'name' => [
+                'required', 'string', 'max:100',
+                Rule::unique("academic_sessions", 'name')->withoutTrashed(),
+            ],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
             'is_current' => ['boolean'],

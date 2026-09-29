@@ -15,8 +15,9 @@ class SchoolClassController extends Controller
 
     public function index(Request $request)
     {
-        return ApiResponse::paginated(
-            $this->service->getClasses($request)
+        return ApiResponse::success(
+            $this->service->getClasses($request),
+            "Class retrieved successfully"
         );
     }
 
@@ -47,7 +48,9 @@ class SchoolClassController extends Controller
      * Remove the specified resource from storage.
      */
     function destroy(string | int $id){
-        $this->service->delete($id);
+        
+        $this->service->deleteClass($id);
+
         return ApiResponse::deleted(
             "Class successfully deleted"
         );

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
@@ -24,17 +25,27 @@ class Student extends Model  implements HasMedia
         'email',
         'address',
         'photo',
-        'is_active',
     ];
 
-    protected $casts = [
-        'date_of_birth' => 'date',
-        'is_active' => 'boolean',
-    ];
+    protected $casts = [ 'date_of_birth' => 'date',];
 
     public function enrollments(): HasMany
     {
         return $this->hasMany(StudentEnrollment::class);
+    }
+
+    public function latestEnrollment(): HasOne
+    {
+        // Ensures you get the latest enrollment
+        return $this->hasOne(StudentEnrollment::class)->latest(); 
+    }
+
+    public function activeEnrollment(): HasOne
+    {
+        // Ensures you get the latest active record if duplicates exist 
+        return $this->hasOne(StudentEnrollment::class)
+            ->where('status', 'active')
+            ->latest();
     }
 
     public function examCredentials(): HasMany

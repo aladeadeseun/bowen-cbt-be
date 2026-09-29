@@ -43,8 +43,7 @@ class SubjectController extends Controller
 
     public function destroy(int $id)
     {
-        $this->service->delete($id);
-
+        $this->service->deleteSubject($id);
         return ApiResponse::deleted();
     }
 }

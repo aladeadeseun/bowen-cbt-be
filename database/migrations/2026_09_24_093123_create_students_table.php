@@ -19,10 +19,7 @@ return new class extends Migration
 
             $table->date('date_of_birth')->nullable();
 
-            $table->enum('gender', [
-                'male',
-                'female',
-            ])->nullable();
+            $table->enum('gender', [ 'male','female' ])->nullable();
 
             $table->string('phone')->nullable();
             $table->string('email')->nullable();
@@ -30,8 +27,6 @@ return new class extends Migration
             $table->string('address')->nullable();
 
             $table->string('photo')->nullable();
-
-            $table->boolean('is_active')->default(true);
 
             $table->timestamps();
             $table->softDeletes();

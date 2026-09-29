@@ -10,13 +10,7 @@ class Subject extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = [
-        'name',
-    ];
-
-    protected $casts = [
-        'is_active' => 'boolean',
-    ];
+    protected $fillable = ['name'];
 
     public function studentSubjects(): HasMany
     {

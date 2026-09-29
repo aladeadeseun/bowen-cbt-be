@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Enums\Permissions\SubjectEnum;
 use App\Models\Subject;
+use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -11,14 +14,20 @@ class SubjectService extends BaseService
     public function __construct(
         protected Subject $subject
     ) {
+        
+        parent::__construct(
+            ...Helper::getPermissionArg(ModuleEnum::SUBJECT)
+        );
+
         $this->model = $subject;
 
-        $this->defaultRelations = [
-            'classSubjects.schoolClass',
-        ];
+        $this->defaultRelations = [];
     }
 
     public function getSubjects(Request $request) {
+
+        $this->checkPermission(SubjectEnum::VIEW_SUBJECT->value);
+
         $query = $this->model
             ->with($this->defaultRelations)
             ->withCount([
@@ -42,15 +51,31 @@ class SubjectService extends BaseService
 
     function createSubject(Request $request){
 
+        $this->checkPermission(SubjectEnum::CREATE_SUBJECT->value);
+
+        $request->merge([
+            'name' => Helper::convertToUpperCase($request->input('name')),
+        ]);
+        
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
+            'name' => [
+                'required', 'string', 'max:150',
+                Rule::unique("subjects", 'name')->withoutTrashed(),
+            ],
         ]);
 
         return $this->createWithUnique($data, "name", $data['name']);
     }
 
     function updateSubject(Request $request, int | string $id){
+        
+        $this->checkPermission(SubjectEnum::EDIT_SUBJECT->value);
+
         $subject = $this->model->findOrFail($id);
+
+        $request->merge([
+            'name' => Helper::convertToUpperCase($request->input('name')),
+        ]);
 
         $data = $request->validate([
             'name' => [
@@ -62,5 +87,13 @@ class SubjectService extends BaseService
         ]);
 
         return $this->update($id, $data);
+    }
+
+    function deleteSubject(string | int $id): void{
+        $this->checkPermission(SubjectEnum::DELETE_SUBJECT->value);
+
+        $subjec = $this->model->findOrFail($id);
+
+        $subjec->delete();
     }
 }

@@ -62,4 +62,13 @@ class Helper{
 		}
 		return intval($id);
 	}
+
+    static function convertToUpperCase(mixed $str, bool $throwError = false)
+    {
+        if ((is_string($str))) return strtoupper(trim($str));
+
+        if ($throwError) throw new \Exception("Argument to this utility function must be a string");
+
+        return $str;
+    }
 }

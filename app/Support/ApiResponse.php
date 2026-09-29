@@ -59,6 +59,6 @@ class ApiResponse
     public static function deleted(
         ?string $message = 'Deleted successfully.'
     ): JsonResponse {
-        return self::success([], $message);
+        return self::success(null, $message);
     }
 }
