@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\AcademicSession;
 use App\Models\Student;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
@@ -61,25 +60,21 @@ class StudentService extends BaseService
     public function createStudent(Request $request): Student
     {
         $data = $request->validate([
-            'addmission_number' => [
+            'student_number' => [
                 'required',
                 'string',
                 'max:50',
-                'unique:students,addmission_number',
+                'unique:students,student_number',
             ],
             'first_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'dob' => ['nullable', 'date'],
-            'gender' => ['nullable', 'in:male,female'],
+            'gender' => ['required', 'in:male,female'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:150'],
             'address' => ['nullable', 'string', 'max:300'],
             'class_id' => ["required", 'integer', 'exists:classes,id'],
             'academic_session_id' => ["required", 'integer', 'exists:academic_sessions,id'],
         ]);
-
-        
 
         return DB::transaction(function() use ($data){
 
@@ -87,10 +82,15 @@ class StudentService extends BaseService
             $classId = $data['class_id'];
             $student = $this->model->create($data);
 
-            return $student->enrollments()->create([
+            $student->enrollments()->create([
                 'academic_session_id'   => $academicSessionId,
                 'class_id'              => $classId,
                 'enrolled_at'           => now(),
+            ]);
+
+            return $student->fresh([
+                'latestEnrollment.academicSession:id,name',
+                'latestEnrollment.class:id,name',
             ]);
         });
     }
@@ -104,22 +104,17 @@ class StudentService extends BaseService
             'middle_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['sometimes', 'string', 'max:100'],
             'dob' => ['nullable', 'date'],
-            'gender' => ['nullable', 'in:male,female'],
+            'gender' => ['sometimes', 'in:male,female'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'email' => [
-                'nullable',
-                'required',
-                'string',
-                'max:70',
-                'unique:users,email',
-            ],
             'address' => ['nullable', 'string'],
-            'is_active' => ['sometimes', 'boolean'],
         ]);
 
         $student->update($data);
 
-        return $student->fresh($this->defaultRelations);
+        return $student->fresh([
+            'latestEnrollment.academicSession:id,name',
+            'latestEnrollment.class:id,name',
+        ]);
     }
 
     public function getCurrentEnrollment(int $studentId) {

@@ -23,8 +23,8 @@ class SchoolClassService extends BaseService
     }
 
     public function getClasses(Request $request) {
-
-        $this->checkPermission(ClassesEnum::VIEW_CLASS->value);
+        //I want to access this from other part of the apps
+        //$this->checkPermission(ClassesEnum::VIEW_CLASS->value);
 
         $query = $this->model;
 

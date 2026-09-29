@@ -11,7 +11,8 @@ return new class extends Migration
         Schema::create('students', function (Blueprint $table) {
             $table->id();
 
-            $table->string('addmission_number')->unique();
+            //this is admission number
+            $table->string('student_number')->unique();
 
             $table->string('first_name');
             $table->string('middle_name')->nullable();
@@ -22,8 +23,7 @@ return new class extends Migration
             $table->enum('gender', [ 'male','female' ])->nullable();
 
             $table->string('phone')->nullable();
-            $table->string('email')->nullable();
-
+            
             $table->string('address')->nullable();
 
             $table->string('photo')->nullable();

@@ -25,8 +25,8 @@ class AcademicSessionService extends BaseService
     }
 
     public function getSessions(Request $request): Collection {
-
-        $this->checkPermission(AcademicSessionEnum::VIEW_ACADEMIC_SESSION->value);
+        //I want to access this from other part of the apps
+        //$this->checkPermission(AcademicSessionEnum::VIEW_ACADEMIC_SESSION->value);
 
         $query = $this->model;
 
