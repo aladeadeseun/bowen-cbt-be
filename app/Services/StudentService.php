@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class StudentService extends BaseService
 {
@@ -107,6 +108,12 @@ class StudentService extends BaseService
             'gender' => ['sometimes', 'in:male,female'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string'],
+            'student_number' => [
+                'sometimes',
+                'string',
+                'max:50',
+                Rule::unique("students", "student_number")->ignore($student->id)
+            ],
         ]);
 
         $student->update($data);
