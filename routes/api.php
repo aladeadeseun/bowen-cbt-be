@@ -74,12 +74,22 @@ Route::middleware(['auth:sanctum'])->group(function () {
             );
 
             Route::post(
+                'students/upload',
+                [StudentController::class, 'importStudent']
+            );
+
+            Route::get(
+                'students/download-template',
+                [StudentController::class, 'downloadTemplate']
+            );
+
+            Route::post(
                 'students/enrollments',
                 [StudentEnrollmentController::class, "enroll"]
             );
 
             //
-            Route::post(
+            Route::get(
                 'students/enrollments',
                 [StudentEnrollmentController::class, "getStudentEnrollment"]
             );

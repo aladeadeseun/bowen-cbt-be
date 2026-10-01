@@ -13,4 +13,5 @@ enum StudentEnum: string
     case EDIT_STUDENT = 'edit students';
     case DELETE_STUDENT ='delete students';
     case PROMOTE_STUDENT ='promote students';
+    case UPLOAD_STUDENT = "upload students";
 }

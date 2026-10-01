@@ -49,4 +49,18 @@ class StudentController extends Controller
             'Student updated successfully.'
         );
     }
+
+    function importStudent(Request $request){
+        $this->service->importStudent($request);
+
+        return ApiResponse::success(
+            null,
+            "Students imported and enrolled successfully!",
+            200
+        );
+    }
+
+    function downloadTemplate(){
+        return $this->service->downloadTemplate();
+    }
 }

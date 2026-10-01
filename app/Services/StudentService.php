@@ -2,23 +2,35 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Enums\Permissions\StudentEnum;
+use App\Exception\ImportException;
+use App\Exports\StudentsTemplateExport;
+use App\Imports\StudentsImport;
 use App\Models\Student;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-
+use Maatwebsite\Excel\Facades\Excel;
 class StudentService extends BaseService
 {
     public function __construct(
         protected Student $student
     ) {
+
+        parent::__construct(
+            ...Helper::getPermissionArg(ModuleEnum::STUDENTS)
+        );
+        
         $this->model = $student;
 
         $this->defaultRelations = [];
     }
 
     public function paginateStudents(Request $request) {
+
+        $this->checkPermission(StudentEnum::VIEW_STUDENT->value);
 
         $query = $this->model
         ->with([
@@ -60,6 +72,8 @@ class StudentService extends BaseService
 
     public function createStudent(Request $request): Student
     {
+        $this->checkPermission(StudentEnum::CREATE_STUDENT->value);
+
         $data = $request->validate([
             'student_number' => [
                 'required',
@@ -98,6 +112,8 @@ class StudentService extends BaseService
 
     public function updateStudent(int $id, Request $request): Student {
         
+        $this->checkPermission(StudentEnum::EDIT_STUDENT->value);
+
         $student = $this->model->findOrFail($id);
 
         $data = $request->validate([
@@ -136,5 +152,61 @@ class StudentService extends BaseService
             ])
             ->latest('enrolled_at')
             ->first();
+    }
+
+    function importStudent(Request $request){
+
+        $this->checkPermission(StudentEnum::UPLOAD_STUDENT->value);
+
+        $request->validate([
+            'file'                => ['required', 'file', 'mimes:xlsx,csv,xls'],
+            'academic_session_id' => ['required', 'exists:academic_sessions,id'],
+            'class_id'            => ['required', 'exists:classes,id'],
+        ]);
+
+        $studentImport = new StudentsImport(
+            $request->input('academic_session_id'),
+            $request->input('class_id')
+        );
+
+        try {
+            Excel::import($studentImport, $request->file('file'));
+        } catch (\Maatwebsite\Excel\Validators\ValidationException $e) {
+            // Catches spreadsheet row-level validation errors
+            $failures = $e->failures();
+            
+            $errors = [];
+            $index = 0;
+            foreach ($failures as $failure) {
+                $errors["row".($index++)] = ["Row {$failure->row()} (" . implode(', ', $failure->errors()) . ")"];
+
+                if($index > 10) break;
+            }
+
+            // return response()->json([
+            //     'message' => 'The Excel file contains validation errors.',
+            //     'errors' => $errors,
+            // ], 422);
+
+            throw new ImportException(
+                //msg:"Import completed with errors. {$import->importedCount} row(s) imported, " . count($import->errors) . ' row(s) failed.',
+                msg:'The Excel file contains validation errors.',
+                errors: $errors,
+                importedCount: $studentImport->getImportCount()
+            );
+
+        } catch (\Exception $e) {
+            throw $e;
+            // return response()->json([
+            //     'message' => 'An error occurred during import: ' . $e->getMessage(),
+            // ], 500);
+        }
+    }
+
+    public function downloadTemplate()
+    {
+        $this->checkPermission(StudentEnum::UPLOAD_STUDENT->value);
+
+        return Excel::download(new StudentsTemplateExport(), 'student_import_template.xlsx');
     }
 }
