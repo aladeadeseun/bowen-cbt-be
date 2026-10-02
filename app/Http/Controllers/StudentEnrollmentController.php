@@ -21,11 +21,15 @@ class StudentEnrollmentController extends Controller
         );
     }
 
-    public function enroll(Request $request){
-        return ApiResponse::created(
-            $this->service->enrollStudent($request),
-            "Student successfully enrolled"
-        );   
+    function reAssignStudent(Request $request){
+
+        $this->service->reassignStudents($request);
+
+        return ApiResponse::success(
+            null,
+            'Students successfully reassigned to the new class/session.',
+            200
+        );
     }
 
     function getStudentEnrollment(Request $request){
@@ -38,6 +42,17 @@ class StudentEnrollmentController extends Controller
         return ApiResponse::success(
             $this->service->withdraw($request, $id),
             "Student enrollment successfully withdraw"
+        );
+    }
+
+    function changeStatus(Request $request){
+        //
+        $this->service->changeStatus($request);
+
+        return ApiResponse::success(
+            null,
+            'Students status successfully changed.',
+            200
         );
     }
 }

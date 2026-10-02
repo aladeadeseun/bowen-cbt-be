@@ -4,11 +4,12 @@ namespace App\Services;
 
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\ClassesEnum;
+use App\Exception\ValidationBagsException;
 use App\Models\SchoolClass;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-
+use Illuminate\Support\Str;
 class SchoolClassService extends BaseService
 {
     public function __construct(
@@ -20,6 +21,63 @@ class SchoolClassService extends BaseService
         $this->model = $schoolClass;
 
         $this->defaultRelations = [];
+    }
+
+    private function prepareForValidation(Request $request): void
+    {
+        if (!$request->filled('name')) {
+            return;
+        }
+
+        $name = strtoupper(trim($request->input('name')));
+
+        // Normalize multiple spaces.
+        $name = preg_replace('/\s+/', ' ', $name);
+
+        // Normalize "SS 1 A" -> "SS 1A"
+        // Normalize "JSS 2 B" -> "JSS 2B"
+        $name = preg_replace(
+            '/^(JSS|SS)\s([1-3])\s([A-Z])$/',
+            '$1 $2$3',
+            $name
+        );
+
+        preg_match(
+            '/^(JSS|SS)\s*([1-3])/',
+            $name,
+            $matches
+        );
+
+        $section = $matches[1] ?? null;
+        $level = isset($matches[2])
+            ? (int) $matches[2]
+            : null;
+
+        $request->merge([
+            'name' => $name,
+            'section' => $section,
+            'level_order' => $level,
+        ]);
+    }
+
+    private function getSequenceNumber(Request $request): int{
+        $levelOrder = $request->input('level_order');
+
+        if(!$levelOrder || !is_numeric($levelOrder) || $levelOrder < 0 || $levelOrder > 3){
+            $msg = "Invalid class ". $request->input("name");  
+            throw new ValidationBagsException($msg, ['name' => [$msg]]);
+        }
+
+        if($request->input("section") === "JSS"){
+            return $levelOrder;
+        }
+
+        else if($request->input("sectiion") === "SS"){
+            return ($levelOrder + 1);
+        }
+
+        $msg = "Invalid class ". $request->input("name");  
+        throw new ValidationBagsException($msg, ['name' => [$msg]]);
     }
 
     public function getClasses(Request $request) {
@@ -50,18 +108,27 @@ class SchoolClassService extends BaseService
             'name' => Helper::convertToUpperCase($request->input('name')),
         ]);
 
-        $data = $request->validate([
-            'name' => [
-                'required', 'string', 'max:100', 
-                Rule::unique("classes", 'name')->withoutTrashed(),
+        $validated = $request->validate(
+            [
+                'name' => [
+                    'required', 'string', 'max:10',
+                    //'regex:/^(JSS|SS)\s[1-3]\s?[A-Z]?$/i',
+                    'regex:/^(JSS|SS)\s[1-3][A-Z]?$/',
+                    Rule::unique("classes", 'name')->withoutTrashed(),
+                ],
             ],
-            //'section' => ['required', 'in:JSS,SS'],
-            //'level_order' => ['required', 'integer', 'between:1,6'],
-        ]);
+            [ 
+                'name.required' => 'Class name is required.', 
+                'name.regex' => 'Invalid class name. Use a format such as JSS 1, JSS 2A, JSS 2 B, SS 1, or SS 1A.',
+            ]
+        );
 
-        $this->createWithUnique($data, "name", $data['name']);
+        
+        $validated['sequence_level'] = $this->getSequenceNumber($request);
 
-        return $this->create($data);
+        $this->createWithUnique($validated, "name", $validated['name']);
+
+        return $this->create($validated);
     }
 
     function updateClass(Request $request, string | int $id): SchoolClass{
@@ -70,20 +137,26 @@ class SchoolClassService extends BaseService
 
         $schoolClass = $this->model->findOrFail($id);
 
-        $request->merge([
-            'name' => Helper::convertToUpperCase($request->input('name')),
-        ]);
-
-        $data = $request->validate([
-            'name' => [
-                'string', 'max:100', 
-                Rule::unique('classes', 'name')
+        $validated = $request->validate(
+            [
+                'name' => [
+                    'required', 'string', 'max:10',
+                    //'regex:/^(JSS|SS)\s[1-3]\s?[A-Z]?$/i',
+                    'regex:/^(JSS|SS)\s[1-3][A-Z]?$/',
+                    Rule::unique('classes', 'name')
                     ->withoutTrashed()
                     ->ignore($schoolClass->id),
+                ],
             ],
-        ]);
+            [ 
+                'name.required' => 'Class name is required.', 
+                'name.regex' => 'Invalid class name. Use a format such as JSS 1, JSS 2A, JSS 2 B, SS 1, or SS 1A.',
+            ]
+        );
+        
+        $validated['sequence_level'] = $this->getSequenceNumber($request);
 
-        return $this->update($id, $data);
+        return $this->update($id, $validated);
     }
 
     function deleteClass(string | int $id): void{

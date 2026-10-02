@@ -2,19 +2,23 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Enums\Permissions\StudentEnum;
 use App\Exception\AppException;
-use App\Models\Student;
+use App\Models\SchoolClass;
 use App\Models\StudentEnrollment;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class StudentEnrollmentService extends BaseService
 {
     public function __construct(
         protected StudentEnrollment $enrollment
     ) {
+        parent::__construct(
+            ...Helper::getPermissionArg(ModuleEnum::STUDENTS)
+        );
         $this->model = $enrollment;
 
         $this->defaultRelations = [];
@@ -37,26 +41,6 @@ class StudentEnrollmentService extends BaseService
         }
 
         return $query->latest()->paginate($this->getPerPage($request));
-    }
-
-    public function enrollStudent(Request $request): StudentEnrollment {
-
-        $data = $request->validate([
-            'class_id' => ["required", 'integer', 'exists:classes,id'],
-            'academic_session_id' => ["required", 'integer', 'exists:academic_sessions,id'],
-            'student_id' => ["required", 'integer', 'exists:students,id'],
-        ]);
-
-        $enrollmentExist = StudentEnrollment::where(
-            'student_id', 
-            $data['student_id']
-        )->limit(1)->first();
-
-        if(!$enrollmentExist){
-            throw new AppException("Student is already enrolled");
-        }
-        
-        return $this->model->create($data);
     }
 
     public function promoteStudent(Request $request, int | string $currentEnrollmentId): StudentEnrollment {
@@ -116,13 +100,96 @@ class StudentEnrollmentService extends BaseService
         });
     }
 
-    public function withdraw(Request $request, int $id): StudentEnrollment {
-        $enrollment = $this->model->findOrFail($id);
+    public function reassignStudents(Request $request)
+    {
+        $this->checkPermission(StudentEnum::REASSIGN_STUDENT->value);
 
-        $enrollment->update([
-            'status' => 'withdrawn',
+        $validated = $request->validate([
+            'enrollment_ids'           => 'required|numeric|array',
+            'enrollment_ids.*'         => 'exists:student_enrollments,id',
+            'academic_session_id'   => 'nullable|exists:academic_sessions,id',
+            'class_id'              => 'nullable|exists:classes,id',
         ]);
 
-        return $enrollment->fresh();
+        // Prepare update payload dynamically based on what was provided
+        $updateData = [];
+
+        if ($request->filled('academic_session_id')) {
+            $updateData['academic_session_id'] = $request->academic_session_id;
+        }
+        if ($request->filled('class_id')) {
+            $updateData['class_id'] = $request->class_id;
+        }
+
+        if (empty($updateData)) {
+            throw new AppException('No changes specified.');
+        }
+
+        //Only re-assign recently uploaded student
+        StudentEnrollment::whereIn("id", $validated['enrollment_ids'])
+            ->whereNull("promoted_from_enrollment_id")
+            ->update($updateData);
+    }
+
+    public function changeStatus(Request $request)
+    {
+        
+        $this->checkPermission(StudentEnum::CHANGE_STATUS->value);
+
+        $validated = $request->validate([
+            'enrollment_ids'    => 'required|numeric|array',
+            'enrollment_ids.*'  => 'exists:student_enrollments,id',
+            "status"            => [
+                                    "bail", 
+                                    "required", 
+                                    "in:active,withdrawn,graduated,transferred"
+                                ]
+        ]);
+        // Perform bulk update efficiently
+        StudentEnrollment::whereIn("id", $validated['enrollment_ids'])->update(["status" => $validated['status']]);
+    }
+
+    public function promoteStudents(Request $request)
+    {
+        // Expecting an array of student IDs, the target class, and target session
+        $validated = $request->validate([
+            //'student_ids' => 'required|array',
+            'enrollment_ids'    => 'required|numeric|array',
+            'enrollment_ids.*'  => 'exists:student_enrollments,id',
+            'target_class_id' => 'required|exists:classes,id',
+            'target_session_id' => 'required|exists:academic_sessions,id',
+        ]);
+
+        // 1. Grab a sample student from the payload to verify their current state
+        $sampleEnrollment = StudentEnrollment::findOrFail($request->$validated['enrollment_ids'][0]);
+        
+        // Assuming your students table tracks their last registration session
+        $currentSessionId = $sampleEnrollment->academic_session_id; 
+
+        // 2. Fetch target class and target session profiles
+        $targetClass = Classes::findOrFail($request->target_class_id);
+        $targetSessionId = $request->target_session_id;
+
+        // 3. STRICT RULE ENFORCEMENT (+1 Math Check)
+        if ($targetClass->sequence_level !== ($currentClass->sequence_level + 1)) {
+            throw ValidationException::withMessages([
+                'target_class_id' => 'Invalid promotion! You can only promote students to a class exactly one level above their current class.'
+            ]);
+        }
+
+        if ($targetSessionId !== ($currentSessionId + 1)) {
+            throw ValidationException::withMessages([
+                'target_session_id' => 'Invalid promotion! The destination session must be exactly next session sequentially.'
+            ]);
+        }
+
+        // 4. If validation passes, process the bulk promotion
+        Student::whereIn('id', $request->student_ids)->update([
+            'class_id' => $request->target_class_id,
+            'academic_session_id' => $request->target_session_id,
+            'is_promoted' => true // Updates your promotion warning system flag
+        ]);
+
+        return response()->json(['message' => 'Students successfully promoted one level up!']);
     }
 }

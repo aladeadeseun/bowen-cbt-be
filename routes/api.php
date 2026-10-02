@@ -83,26 +83,39 @@ Route::middleware(['auth:sanctum'])->group(function () {
                 [StudentController::class, 'downloadTemplate']
             );
 
-            Route::post(
-                'students/enrollments',
-                [StudentEnrollmentController::class, "enroll"]
+            Route::patch(
+                'students/enrollments/re-assign',
+                [StudentEnrollmentController::class, 'reAssignStudent']
+                //
             );
+
+            //changeStatus
+            Route::patch(
+                'students/enrollments/change-status',
+                [StudentEnrollmentController::class, 'changeStatus']
+                //
+            );
+
+            // Route::post(
+            //     'students/enrollments',
+            //     [StudentEnrollmentController::class, "enroll"]
+            // );
 
             //
-            Route::get(
-                'students/enrollments',
-                [StudentEnrollmentController::class, "getStudentEnrollment"]
-            );
+            // Route::get(
+            //     'students/enrollments',
+            //     [StudentEnrollmentController::class, "getStudentEnrollment"]
+            // );
 
-            Route::post(
-                'enrollments/{id}/promote',
-                [StudentEnrollmentController::class, 'promote']
-            );
+            // Route::post(
+            //     'enrollments/{id}/promote',
+            //     [StudentEnrollmentController::class, 'promote']
+            // );
 
-            Route::post(
-                'enrollments/{id}/withdraw',
-                [StudentEnrollmentController::class, 'withdraw']
-            );
+            // Route::post(
+            //     'enrollments/{id}/withdraw',
+            //     [StudentEnrollmentController::class, 'withdraw']
+            // );
 
             Route::apiResource(
                 'subjects',

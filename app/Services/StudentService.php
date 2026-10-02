@@ -171,6 +171,13 @@ class StudentService extends BaseService
 
         try {
             Excel::import($studentImport, $request->file('file'));
+
+            return $this->model
+                ->with([
+                    'latestEnrollment.academicSession:id,name',
+                    'latestEnrollment.class:id,name',
+                ])->whereIn("id", $studentImport->getStudentIdArray())->get();
+
         } catch (\Maatwebsite\Excel\Validators\ValidationException $e) {
             // Catches spreadsheet row-level validation errors
             $failures = $e->failures();
@@ -197,16 +204,12 @@ class StudentService extends BaseService
 
         } catch (\Exception $e) {
             throw $e;
-            // return response()->json([
-            //     'message' => 'An error occurred during import: ' . $e->getMessage(),
-            // ], 500);
         }
     }
 
     public function downloadTemplate()
     {
         $this->checkPermission(StudentEnum::UPLOAD_STUDENT->value);
-
         return Excel::download(new StudentsTemplateExport(), 'student_import_template.xlsx');
     }
 }

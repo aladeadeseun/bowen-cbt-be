@@ -6,6 +6,7 @@ use App\Models\Student;
 use App\Models\StudentEnrollment;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithValidation;
 
@@ -18,6 +19,8 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
 
     private $importCount = 0;
 
+    private $studentIdArray = [];
+
     public function __construct(int $sessionId, int $classId)
     {
         $this->sessionId = $sessionId;
@@ -27,7 +30,6 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
     /**
      * Handle the collection of rows from the Excel sheet.
      */
-    /** @disregard */
     public function collection(Collection $rows) : void
     {
         foreach ($rows as $row) {
@@ -57,6 +59,8 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
                 ]
             );
 
+            $this->studentIdArray[] = $student->id;
+
             ++$this->importCount;
         }
     }
@@ -79,5 +83,9 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
 
     function getImportCount(){
         return $this->importCount;
+    }
+
+    function getStudentIdArray(): array{
+        return $this->studentIdArray;
     }
 }

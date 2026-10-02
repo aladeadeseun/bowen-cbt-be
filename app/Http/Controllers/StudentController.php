@@ -51,10 +51,8 @@ class StudentController extends Controller
     }
 
     function importStudent(Request $request){
-        $this->service->importStudent($request);
-
         return ApiResponse::success(
-            null,
+            $this->service->importStudent($request),
             "Students imported and enrolled successfully!",
             200
         );
