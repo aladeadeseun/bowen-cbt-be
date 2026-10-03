@@ -16,5 +16,5 @@ enum StudentEnum: string
     case UPLOAD_STUDENT     = "upload students";
     case REASSIGN_STUDENT   = 're-assign student';
     case CHANGE_STATUS      = "change status";
-    case REVERSE_PROMOTION  = "reverse promotion";
+    case WITHDRAWN_PROMOTION  = "withdrawn promotion";
 }

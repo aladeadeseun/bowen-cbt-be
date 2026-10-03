@@ -155,7 +155,9 @@ class StudentEnrollmentService extends BaseService
 
     public function reversePromotion(Request $request, int | string $currentEnrollmentId)
     {
-        $this->checkPermission(StudentEnum::REVERSE_PROMOTION->value);
+        $this->checkPermission(StudentEnum::WITHDRAWN_PROMOTION->value);
+
+        $currentEnrollmentId = Helper::isNumeric($currentEnrollmentId);
 
         return DB::transaction(function () use ($currentEnrollmentId) {
             // 1. Find the erroneous active enrollment
@@ -309,7 +311,7 @@ class StudentEnrollmentService extends BaseService
 
             if($currentSession <= intval($years[1])){
                 $errors[$e->id] = [
-                    "{$stdName}  current academic session is ".$e->academicSession->name." while promotion academic session is ".$currentAcadSession->name
+                    "You cannot promote {$stdName} to the same session."
                 ];
                 continue;
             }
@@ -356,9 +358,10 @@ class StudentEnrollmentService extends BaseService
         return [
             "enrollments" => StudentEnrollment::with([
                                 "student:id,first_name,last_name,middle_name,student_number,photo",
-                                "academicSession:id,name"
+                                "academicSession:id,name",
+                                "class:id,name"
                             ])
-                            ->select("id", "student_id", "class_id", "academic_session_id")
+                            ->select("id", "student_id", "class_id", "academic_session_id", "promoted_from_enrollment_id")
                             ->where("class_id", $class_id)
                             ->where("status", StudentEnrollmentEnum::ACTIVE)
                             ->get(),
