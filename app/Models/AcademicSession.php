@@ -15,14 +15,12 @@ class AcademicSession extends Model
         'starts_at',
         'ends_at',
         'is_current',
-        'is_active',
     ];
 
     protected $casts = [
         'starts_at' => 'date',
         'ends_at' => 'date',
         'is_current' => 'boolean',
-        'is_active' => 'boolean',
     ];
 
     public function enrollments(): HasMany
@@ -38,5 +36,11 @@ class AcademicSession extends Model
     public function teacherAssignments(): HasMany
     {
         return $this->hasMany(TeacherSubjectAssignment::class);
+    }
+
+    // Scope to get the current active session
+    public function scopeCurrent(mixed $query)
+    {
+        return $query->where('is_current', true);
     }
 }

@@ -96,6 +96,23 @@ Route::middleware(['auth:sanctum'])->group(function () {
                 //
             );
 
+            Route::patch(
+                'students/enrollments/reverse-promotion',
+                [StudentEnrollmentController::class, 'reversePromotion']
+            );
+
+            Route::get(
+                'students/{class_id}/enrollments/promotions',
+                [StudentEnrollmentController::class, 'getStudentForPromotion']
+            );
+
+            Route::patch(
+                'students/{next_class_id}/enrollments/promotions',
+                [StudentEnrollmentController::class, 'promoteStudents']
+            );
+
+            //
+
             // Route::post(
             //     'students/enrollments',
             //     [StudentEnrollmentController::class, "enroll"]

@@ -2,13 +2,12 @@
 
 use App\Exception\AppException;
 use App\Exception\ImportException;
+use App\Exception\ValidationBagsException;
 use App\Http\Middleware\AddPermissionToRequest;
 use App\Http\Middleware\HasChangePasswordAndAccountActive;
-use App\Http\Middleware\JwtCookieParser;
 use App\Http\Middleware\LogAdminActivity;
 use App\Utility\Helper;
 use Illuminate\Auth\AuthenticationException;
-use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Encryption\MissingAppKeyException;
 use Illuminate\Foundation\Application;
@@ -254,6 +253,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ValidationException::class,
             ImportException::class,
             AppException::class,
+            ValidationBagsException::class,
         ]);
 
         /*

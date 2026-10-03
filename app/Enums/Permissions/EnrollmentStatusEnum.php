@@ -4,7 +4,7 @@ namespace App\Enums\Permissions;
 
 use App\Traits\EnumHelpers;
 
-enum AuditEnum: string
+enum EnrollmentStatusEnum: string
 {
 	use EnumHelpers;
 

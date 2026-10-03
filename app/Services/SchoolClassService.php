@@ -72,8 +72,10 @@ class SchoolClassService extends BaseService
             return $levelOrder;
         }
 
-        else if($request->input("sectiion") === "SS"){
-            return ($levelOrder + 1);
+        else if($request->input("section") === "SS"){
+            //I am adding 3 is because JSS 3 sequence_level is 3
+            //SS 1 level_sequence should be greater than 3
+            return ($levelOrder + 3);
         }
 
         $msg = "Invalid class ". $request->input("name");  
@@ -104,9 +106,7 @@ class SchoolClassService extends BaseService
         
         $this->checkPermission(ClassesEnum::CREATE_CLASS->value);
 
-        $request->merge([
-            'name' => Helper::convertToUpperCase($request->input('name')),
-        ]);
+        $this->prepareForValidation($request);
 
         $validated = $request->validate(
             [
@@ -135,7 +135,9 @@ class SchoolClassService extends BaseService
         
         $this->checkPermission(ClassesEnum::EDIT_CLASS->value);
 
-        $schoolClass = $this->model->findOrFail($id);
+        $schoolClass = $this->model->withoutTrashed()->findOrFail($id);
+
+        $this->prepareForValidation($request);
 
         $validated = $request->validate(
             [
@@ -156,7 +158,9 @@ class SchoolClassService extends BaseService
         
         $validated['sequence_level'] = $this->getSequenceNumber($request);
 
-        return $this->update($id, $validated);
+        $schoolClass->update($validated);
+
+        return $schoolClass->fresh();
     }
 
     function deleteClass(string | int $id): void{

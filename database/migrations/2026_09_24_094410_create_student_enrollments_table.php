@@ -24,7 +24,7 @@ return new class extends Migration
             $table->date('enrolled_at')->nullable();
 
             /**
-             * ['active','promoted','withdrawn','graduated','transferred',]
+             * ['active','promoted','withdrawn','graduated','transferred','cancelled']
              */
             $table->string('status', 50)->default('active');
 

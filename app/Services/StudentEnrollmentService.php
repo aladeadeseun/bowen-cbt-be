@@ -4,12 +4,16 @@ namespace App\Services;
 
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\StudentEnum;
+use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
+use App\Exception\ValidationBagsException;
+use App\Models\AcademicSession;
 use App\Models\SchoolClass;
 use App\Models\StudentEnrollment;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class StudentEnrollmentService extends BaseService
 {
@@ -149,47 +153,223 @@ class StudentEnrollmentService extends BaseService
         StudentEnrollment::whereIn("id", $validated['enrollment_ids'])->update(["status" => $validated['status']]);
     }
 
-    public function promoteStudents(Request $request)
+    public function reversePromotion(Request $request, int | string $currentEnrollmentId)
     {
+        $this->checkPermission(StudentEnum::REVERSE_PROMOTION->value);
+
+        return DB::transaction(function () use ($currentEnrollmentId) {
+            // 1. Find the erroneous active enrollment
+            $currentEnrollment = StudentEnrollment::findOrFail($currentEnrollmentId);
+
+            // Safety check: ensure this record actually came from a promotion
+            if (!$currentEnrollment->promoted_from_enrollment_id) {
+                throw new AppException(
+                    "This student's enrollment was not a result of a promotion, so it cannot be reversed this way."
+                );
+            }
+
+            // 2. Find the previous enrollment record it was promoted from
+            $previousEnrollment = StudentEnrollment::findOrFail($currentEnrollment->promoted_from_enrollment_id);
+
+            // 3. Reactivate the previous enrollment
+            $previousEnrollment->update([
+                'status' => StudentEnrollmentEnum::ACTIVE->value
+            ]);
+
+
+            // 4. Delete the erroneous promotion record
+            // (Note: Use delete() if no CBT exams/scores have been tied to this new session yet. 
+            // If exams have been written, consider setting status to 'cancelled' instead of deleting).
+            //$currentEnrollment->delete();
+            $currentEnrollment->update([
+                'status' => StudentEnrollmentEnum::CANCELLED->value
+            ]);
+        });
+    }
+
+    public function promoteStudents(Request $request, string | int $next_class_id)
+    {
+        $this->checkPermission(StudentEnum::PROMOTE_STUDENT->value);
+
+        // 1. Automatically fetch the current active academic session
+        $currentAcadSession = AcademicSession::select("id", "name")->current()->first();
+
+        if (!$currentAcadSession) {
+            throw new AppException(
+                'No active academic session has been set. Please set a current session before running promotions.'
+            );
+        }
+
+        $request->merge(["next_class_id" => $next_class_id]);
+
         // Expecting an array of student IDs, the target class, and target session
         $validated = $request->validate([
+            "next_class_id" => [
+                "required",
+                'numeric',
+                Rule::exists("classes", "id")->withoutTrashed()
+            ],
             //'student_ids' => 'required|array',
-            'enrollment_ids'    => 'required|numeric|array',
-            'enrollment_ids.*'  => 'exists:student_enrollments,id',
-            'target_class_id' => 'required|exists:classes,id',
-            'target_session_id' => 'required|exists:academic_sessions,id',
+            'enrollment_ids'    => 'required|array',
+            'enrollment_ids.*'  => 'numeric|exists:student_enrollments,id',
         ]);
 
-        // 1. Grab a sample student from the payload to verify their current state
-        $sampleEnrollment = StudentEnrollment::findOrFail($request->$validated['enrollment_ids'][0]);
+        $currentSession = explode("/", $currentAcadSession->name);
+
+        if(
+            count($currentSession) !== 2 
+            || !is_numeric($currentSession[0]) 
+            || !is_numeric($currentSession[1])
+            || ((intval($currentSession[1] - intval($currentSession[0]))) !== 1)
+        ){
+            throw new AppException("Invalid current session ". $currentAcadSession->name);
+        }
+
+        $currentSession = intval($currentSession[1]);
+
+        $nextClass = SchoolClass::withoutTrashed()
+                        ->select("id", "name", 'sequence_level')
+                        ->where("id", $validated['next_class_id'])
+                        ->limit(1)->first();
+
+        //get all enrollment and group by current accademic session and class_id
+        $enrollments = StudentEnrollment::with([
+                            "student:id,first_name,last_name",
+                            "class:id,sequence_level,name",
+                            "academicSession:id,name"
+                        ])
+                        ->whereIn("id", $validated['enrollment_ids'])
+                        ->get();
+        $errors = [];
+
+        $mapper = [];
+
+        foreach($enrollments as $e){
+
+            //limit error count to 10
+            if(count($errors) > 10) break;
+
+            if(!$e->student){
+                $errors[$e->id] = (
+                    "Student not found"
+                );
+                continue;
+            }
+
+            $stdName = $e->student->last_name ?? "Unknown"
+                    ." ".$e->student->first_name ?? "Unknown";
+
+            //dd($e->status, StudentEnrollmentEnum::ACTIVE->value);
+
+            if($e->status !== StudentEnrollmentEnum::ACTIVE->value){
+                $errors[$e->id] = (
+                    "{$stdName} status is ".$e->status. ". Only active student enrollment can be promoted."
+                );
+                continue;
+            }
+            if(!$e->class){
+                $errors[$e->id] = [
+                    $stdName." current class cannot be determined."
+                ];
+                continue;
+            }
+            if($e->class->sequence_level >= 6){
+                $errors[$e->id] = [
+                    $stdName." is already in ".$e->class->name." cannot be promoted again."
+                ];
+                continue;
+            }
+            if(($e->class->sequence_level + 1) !== $nextClass->sequence_level){
+                $errors[$e->id] = [
+                    $stdName." cannot be promoted to a class two level above the current level"
+                ];
+                continue;
+            }
+
+            if(!$e->academicSession){
+                $errors[$e->id] = [
+                    "cannot find current admission session for {$stdName}"
+                ];
+                continue;
+            }
+
+            $years = explode("/", $e->academicSession->name);
+
+            if(
+                count($years) !== 2 
+                || !is_numeric($years[0]) 
+                || !is_numeric($years[1])
+                || ((intval($years[1] - intval($years[0]))) !== 1)  
+            ){
+                $errors[$e->id] = [
+                    "{$stdName} has an invalid current session ".$e->academicSession->name
+                ];
+                continue;
+            }
+
+            if($currentSession <= intval($years[1])){
+                $errors[$e->id] = [
+                    "{$stdName}  current academic session is ".$e->academicSession->name." while promotion academic session is ".$currentAcadSession->name
+                ];
+                continue;
+            }
+            $mapper[$e->id] = $e->student->id;
+        }//end foreach
+
+        if(count($errors) > 0){
+            throw new ValidationBagsException("Promotion errors", $errors);
+        }
+
+        $currentAcademicSessionId = $currentAcadSession->id;
+        $nextClassId = $nextClass->id;
         
-        // Assuming your students table tracks their last registration session
-        $currentSessionId = $sampleEnrollment->academic_session_id; 
+        DB::transaction(function () use ($mapper, $currentAcademicSessionId, $nextClassId) {
+            foreach ($mapper as $enrollmentId => $studentId) {
+                
+                // Mark old enrollment as promoted
+                StudentEnrollment::where("id", $enrollmentId)
+                    ->update(["status" => StudentEnrollmentEnum::PROMOTED]);
 
-        // 2. Fetch target class and target session profiles
-        $targetClass = Classes::findOrFail($request->target_class_id);
-        $targetSessionId = $request->target_session_id;
+                // Create new enrollment record
+                StudentEnrollment::create([
+                    'student_id'                  => $studentId,
+                    'academic_session_id'         => $currentAcademicSessionId,
+                    'class_id'                    => $nextClassId, // or new class ID
+                    'status'                      => 'active',
+                    'promoted_from_enrollment_id' => $currentAcademicSessionId,
+                    'enrolled_at'                 => now(),
+                ]);
+            }
+        });
 
-        // 3. STRICT RULE ENFORCEMENT (+1 Math Check)
-        if ($targetClass->sequence_level !== ($currentClass->sequence_level + 1)) {
-            throw ValidationException::withMessages([
-                'target_class_id' => 'Invalid promotion! You can only promote students to a class exactly one level above their current class.'
-            ]);
-        }
+        return array_keys($mapper);
+    }
 
-        if ($targetSessionId !== ($currentSessionId + 1)) {
-            throw ValidationException::withMessages([
-                'target_session_id' => 'Invalid promotion! The destination session must be exactly next session sequentially.'
-            ]);
-        }
+    function getStudentForPromotion(string | int $class_id){
 
-        // 4. If validation passes, process the bulk promotion
-        Student::whereIn('id', $request->student_ids)->update([
-            'class_id' => $request->target_class_id,
-            'academic_session_id' => $request->target_session_id,
-            'is_promoted' => true // Updates your promotion warning system flag
-        ]);
+        $this->checkPermission(StudentEnum::PROMOTE_STUDENT->value);
 
-        return response()->json(['message' => 'Students successfully promoted one level up!']);
+        $class = SchoolClass::findOrFail($class_id);
+
+        $nextClassSequence = $class->sequence_level + 1;
+
+        return [
+            "enrollments" => StudentEnrollment::with([
+                                "student:id,first_name,last_name,middle_name,student_number,photo",
+                                "academicSession:id,name"
+                            ])
+                            ->select("id", "student_id", "class_id", "academic_session_id")
+                            ->where("class_id", $class_id)
+                            ->where("status", StudentEnrollmentEnum::ACTIVE)
+                            ->get(),
+            "nextClass" => (
+                $nextClassSequence >= 6 
+                ? [] 
+                : SchoolClass::select("id", "name")
+                    ->where("sequence_level", $nextClassSequence)
+                    ->withoutTrashed()
+                    ->get()
+            )
+        ];
     }
 }

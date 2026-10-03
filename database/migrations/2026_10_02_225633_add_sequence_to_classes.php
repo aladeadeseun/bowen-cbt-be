@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('classes', function (Blueprint $table) {
-            $table->unsignedTinyInteger('sequence_level')->default(1); // e.g., JSS1 = 1, JSS2 = 2, SS1 = 4
+            $table->unsignedTinyInteger('sequence_level')->default(1)->index(); // e.g., JSS1 = 1, JSS2 = 2, SS1 = 4
         });
     }
 
@@ -23,6 +23,7 @@ return new class extends Migration
     {
         Schema::table('classes', function (Blueprint $table) {
             //
+            $table->dropColumn('sequence_level');
         });
     }
 };

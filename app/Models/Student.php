@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\StudentEnrollmentEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -36,8 +37,10 @@ class Student extends Model  implements HasMedia
 
     public function latestEnrollment(): HasOne
     {
-        // Ensures you get the latest enrollment
-        return $this->hasOne(StudentEnrollment::class)->latest(); 
+        // Ensures you get the latest enrollment but should not be cancelled
+        return $this->hasOne(StudentEnrollment::class)
+                ->where('status', '!=', StudentEnrollmentEnum::CANCELLED->value)
+                ->latest(); 
     }
 
     public function activeEnrollment(): HasOne

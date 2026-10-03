@@ -38,13 +38,6 @@ class StudentEnrollmentController extends Controller
         );
     }
 
-    function withdraw(Request $request, string | int $id){
-        return ApiResponse::success(
-            $this->service->withdraw($request, $id),
-            "Student enrollment successfully withdraw"
-        );
-    }
-
     function changeStatus(Request $request){
         //
         $this->service->changeStatus($request);
@@ -53,6 +46,30 @@ class StudentEnrollmentController extends Controller
             null,
             'Students status successfully changed.',
             200
+        );
+    }
+
+    function reversePromotion(Request $request, string $current_enrollment_id){
+        $this->service->reversePromotion($request, $current_enrollment_id);
+
+        return ApiResponse::success(
+            null,
+            'Promotion successfully reversed. Student has been moved back to their previous class.',
+            200
+        );
+    }
+
+    function getStudentForPromotion(Request $request, string | int $class_id){
+        return ApiResponse::success(
+            $this->service->getStudentForPromotion($class_id),
+            "Student retrieved for promotion successfully."
+        );
+    }
+
+    function promoteStudents(Request $request, string $next_class_id){
+        return ApiResponse::success(
+            $this->service->promoteStudents($request, $next_class_id),
+            "Students promoted successfully!"
         );
     }
 }

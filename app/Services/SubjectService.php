@@ -71,7 +71,7 @@ class SubjectService extends BaseService
         
         $this->checkPermission(SubjectEnum::EDIT_SUBJECT->value);
 
-        $subject = $this->model->findOrFail($id);
+        $subject = $this->model->withoutTrashed()->findOrFail($id);
 
         $request->merge([
             'name' => Helper::convertToUpperCase($request->input('name')),
