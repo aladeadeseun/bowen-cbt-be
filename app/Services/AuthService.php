@@ -2,18 +2,13 @@
 
 namespace App\Services;
 
-use App\Enums\AppStatusEnum;
 use App\Enums\ModuleEnum;
-use App\Enums\UserType;
 use App\Exception\AppException;
-use App\Models\StudentAdmission;
 use App\Models\User;
-use App\Utility\Helper;
 use App\Utility\UserAuthorization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class AuthService extends BaseService{

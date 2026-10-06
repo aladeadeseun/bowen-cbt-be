@@ -264,9 +264,9 @@ class StudentEnrollmentService extends BaseService
             //dd($e->status, StudentEnrollmentEnum::ACTIVE->value);
 
             if($e->status !== StudentEnrollmentEnum::ACTIVE->value){
-                $errors[$e->id] = (
+                $errors[$e->id] = ([
                     "{$stdName} status is ".$e->status. ". Only active student enrollment can be promoted."
-                );
+                ]);
                 continue;
             }
             if(!$e->class){

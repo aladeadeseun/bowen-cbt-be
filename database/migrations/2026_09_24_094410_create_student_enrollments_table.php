@@ -38,10 +38,10 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->unique([
-                'student_id',
-                'academic_session_id',
-            ]);
+            // $table->unique([
+            //     'student_id',
+            //     'academic_session_id',
+            // ]);
         });
     }
 

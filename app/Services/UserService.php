@@ -74,8 +74,8 @@ class UserService extends BaseService
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:100'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:150'],
+            'phone' => ['sometimes', 'string', 'max:30'],
+            'email' => ['sometimes', 'email', 'max:150'],
         ]);
 
         $user->update($data);
