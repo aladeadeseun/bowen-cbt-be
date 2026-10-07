@@ -43,13 +43,13 @@ class AuthService extends BaseService{
     {
         ///extract();
         $password = $request->input("password");
-        $email = $request->input('email');
+        $phone = $request->input('phone');
 
         $device = "cbt-app";
 
-        if(!$password || !$email) throw new AppException("The supplied credentials are invalid.");
+        if(!$password || !$phone) throw new AppException("The supplied credentials are invalid.");
 
-        $user = User::where('email', $email)->first();
+        $user = User::where('phone', $phone)->first();
 
         if (!$user || !Hash::check($password, $user->password)) {
             throw new AppException('The supplied credentials are invalid.');

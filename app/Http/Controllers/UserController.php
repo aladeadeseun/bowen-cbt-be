@@ -75,4 +75,11 @@ class UserController extends Controller
             "User permission successfully retrieved"
         );
     }
+
+    function resetUserPassword(Request $request, string $id){
+        return ApiResponse::success(
+            $this->service->resetPassword($request, $id),
+            "User password reset successful."
+        );
+    }
 }

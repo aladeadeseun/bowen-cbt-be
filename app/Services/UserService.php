@@ -12,6 +12,8 @@ use App\Utility\Helper;
 use App\Utility\UserAuthorization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class UserService extends BaseService
 {
@@ -44,26 +46,31 @@ class UserService extends BaseService
             ->paginate($this->getPerPage($request));
     }
 
-    public function createUser(Request $request): User {
+    public function createUser(Request $request) {
     
         $this->checkPermission(UserEnum::CREATE_USERS->value);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'email' => ['nullable', 'email', 'unique:users,email', "max:70"],
             'phone' => ['required', 'string', 'max:15', 'min:11', 'unique:users,phone'],
-            'is_active' => ['boolean'],
         ]);
 
-        $user = $this->model->create([
-            ...$data,
-            'password' => Hash::make(
-                $data['password']
-            ),
-        ]);
+        $defaultPassword = Str::password(6, true, true, true);
 
-        return $user;
+        $data['password'] = Hash::make($defaultPassword);
+
+        $data['change_psd'] = false;
+
+        $data['user_type'] = UserType::STAFF->value;
+
+        $data['is_active'] = true;
+
+        //dd($data);
+
+        $user = $this->model->create($data);
+
+        return [ "user" => $user->fresh(), "defaultPassword" => $defaultPassword ];
     }
 
     public function updateUser(Request $request, string | int $id,): User {
@@ -74,8 +81,16 @@ class UserService extends BaseService
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:100'],
-            'phone' => ['sometimes', 'string', 'max:30'],
-            'email' => ['sometimes', 'email', 'max:150'],
+            'phone' => [
+                'sometimes', 'string', 'max:30',
+                Rule::unique("users", "phone")->ignore($user->id)
+            ],
+            'email' => [
+                'sometimes', 
+                'email', 
+                'max:150',
+                Rule::unique("users", "email")->ignore($user->id)
+            ],
         ]);
 
         $user->update($data);
@@ -133,7 +148,10 @@ class UserService extends BaseService
             $permAsObject = [];
             
             foreach(UserAuthorization::getAllPermission() as $modPerms){
-                $permAsObject[$modPerms['module']] = $modPerms['permissions'];
+                $permAsObject[$modPerms['module']] = [];
+                foreach($modPerms['permissions'] as $item){
+                    $permAsObject[$modPerms['module']][] = $item['value'];    
+                }
             }
 
             foreach($userModPerm as $mod => $permissions){
@@ -190,5 +208,23 @@ class UserService extends BaseService
         if(!$permission || !$permission->content) return (object)[];
 
         return json_decode($permission->content, null);
+    }
+
+    function resetPassword(Request $request, string $id){
+        $this->checkPermission(UserEnum::RESET_PASSWORD->value);
+
+        $user = User::findOrFail($id);
+
+        $currentUserId = $request->user()->id;
+
+        if($user->id == $currentUserId){
+            throw new AppException("You cannot reset your own password by yourself.");
+        }
+
+        $defaultPassword = Str::password(6, true, true, true);
+
+        $user->update(["password" => Hash::make($defaultPassword), "change_psd" => false]);
+
+        return $defaultPassword;
     }
 }

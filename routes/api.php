@@ -44,7 +44,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
         //Admin Staff API
         Route::middleware([
-            'verify.email.change.psd',
+            'has.change.psd.is.active',
             'add.perm.to.req', 
             'log.admin.activity'
         ])->group(function(){
@@ -268,6 +268,8 @@ Route::middleware(['auth:sanctum'])->group(function () {
             Route::patch("users/{id}/toggle-account", [UserController::class, "toggleStaffAccount"]);
             Route::get("users/{id}/permissions", [UserController::class, "getUserPermission"]);
             Route::put("users/{id}/save-permission", [UserController::class, "savePermission"]);
+            //
+            Route::patch("users/{id}/reset-password", [UserController::class, "resetUserPassword"]);
 
             //End Teacher Route
         });//end middleware

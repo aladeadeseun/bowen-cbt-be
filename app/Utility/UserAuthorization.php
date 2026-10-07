@@ -106,7 +106,23 @@ class UserAuthorization {
             [
                 'module' => ModuleEnum::USERS->value,
                 'permissions' => UserEnum::toSelectOptions()
-            ]
+            ],
+            [
+                'module' => ModuleEnum::ACADEMIC_SESSION->value,
+                'permissions' => AcademicSessionEnum::toSelectOptions()
+            ],
+            [
+                'module' => ModuleEnum::CLASSES->value,
+                'permissions' => ClassesEnum::toSelectOptions()
+            ],
+            [
+                'module' => ModuleEnum::SUBJECT->value,
+                'permissions' => SubjectEnum::toSelectOptions()
+            ],
+            [
+                'module' => ModuleEnum::STUDENTS->value,
+                'permissions' => StudentEnum::toSelectOptions()
+            ],
         ];
     }
 }

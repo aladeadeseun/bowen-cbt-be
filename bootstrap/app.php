@@ -31,7 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'log.admin.activity' => LogAdminActivity::class,
-            'verify.email.change.psd' => HasChangePasswordAndAccountActive::class,
+            'has.change.psd.is.active' => HasChangePasswordAndAccountActive::class,
             'add.perm.to.req'=>AddPermissionToRequest::class
         ]);
     })
