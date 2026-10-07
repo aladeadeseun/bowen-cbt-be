@@ -62,7 +62,7 @@ class ExamTypeController extends Controller
      * Remove the specified resource from storage.
      */
     function destroy(string | int $id){
-        $this->service->delete($id);
+        $this->service->deleteExamType($id);
         return ApiResponse::deleted(
             "Exam type successfully deleted"
         );

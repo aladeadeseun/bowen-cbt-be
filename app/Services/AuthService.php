@@ -119,8 +119,12 @@ class AuthService extends BaseService{
             // ]);
         }
 
+        $user->password     = Hash::make($validated['newPsd']);
+        $user->change_psd   = true;
+
         /** @disregard P1005 */
-        $user->update(["password" => Hash::make($validated['newPsd']), 'change_psd' => true]);
+        //$user->update(["password" => , 'change_psd' => true]);
+        $user->save();
 
         return null;
     }

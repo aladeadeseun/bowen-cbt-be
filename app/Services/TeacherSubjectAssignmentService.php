@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Enums\Permissions\TeacherEnum;
 use App\Models\TeacherSubjectAssignment;
+use App\Utility\Helper;
 use Illuminate\Http\Request;
 
 class TeacherSubjectAssignmentService extends BaseService
@@ -10,21 +13,31 @@ class TeacherSubjectAssignmentService extends BaseService
     public function __construct(
         protected TeacherSubjectAssignment $assignment
     ) {
+
+        parent::__construct(...Helper::getPermissionArg(ModuleEnum::TEACHER));
+
         $this->model = $assignment;
 
-        $this->defaultRelations = [];
+        $this->defaultRelations = [
+            "subject:id,name",
+            "class:id,name",
+            "teacher:id,name"
+        ];
     }
 
     public function paginateTeacherAssignments(Request $request) {
+        
+        $this->checkPermission(TeacherEnum::VIEW_TEACHER->value);
+
         $query = $this->model->with($this->defaultRelations);
 
         //?int $userId = null,
         //?int $subjectId = null,
         //?int $classId = null
 
-        if ($request->filled('academic_session_id')) {
-            $query->where('academic_session_id', $request->academic_session_id);
-        }
+        // if ($request->filled('academic_session_id')) {
+        //     $query->where('academic_session_id', $request->academic_session_id);
+        // }
 
         if ($request->filled('class_id')) {
             $query->where('class_id', $request->input('class_id'));
@@ -48,6 +61,8 @@ class TeacherSubjectAssignmentService extends BaseService
 
     public function assignTeacher(Request $request): TeacherSubjectAssignment {
 
+        $this->checkPermission(TeacherEnum::ASSIGN_TEACHER->value);
+
         $data = $request->validate([
             'teacher_id' => [
                 'required',
@@ -62,10 +77,10 @@ class TeacherSubjectAssignmentService extends BaseService
                 'exists:classes,id',
             ],
             //
-            'academic_session_id' => [
-                'required',
-                'exists:academic_sessions,id',
-            ],
+            // 'academic_session_id' => [
+            //     'required',
+            //     'exists:academic_sessions,id',
+            // ],
             'can_create_questions' => [
                 'required', 'boolean'
             ],
@@ -75,24 +90,26 @@ class TeacherSubjectAssignmentService extends BaseService
         ]);
 
         $teacherSubjectAss = $this->model->select()->where(
-            'subject_id', $data['subject_id'],
-            'class_id', $data['class_id'],
-            'academic_session_id', $data['academic_session_id']
-        );
+            'subject_id', $data['subject_id']
+            //'academic_session_id', $data['academic_session_id']
+        )->where(
+            'class_id', $data['class_id']
+        )->limit(1)->first();
 
         if($teacherSubjectAss){
             $teacherSubjectAss->update($data);
-
-            return $teacherSubjectAss;
+        }else{
+            $teacherSubjectAss = $this->model->create($data);
         }
 
-        return $this->model->create($data);
+        //return 
+        return $this->model->with($this->defaultRelations)->find($teacherSubjectAss->id);
     }
 
     function teacherSubjects(Request $request){
         $currentTeacherId = $request->user()->id;
 
         return $this->model->select()->where("teacher_id", $currentTeacherId)
-            ->latest()->paginate($this->getPerPage($request));
+            ->latest();
     }
 }

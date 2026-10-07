@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ExamController;
+use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\QuestionController;
 
 // Route::get('/user', function (Request $request) {
@@ -61,6 +62,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
             Route::apiResource(
                 'classes',
                 SchoolClassController::class
+            );
+
+            Route::apiResource(
+                'exam-types',
+                ExamTypeController::class
             );
 
             Route::apiResource(

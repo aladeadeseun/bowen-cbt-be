@@ -14,7 +14,7 @@ class TeacherSubjectAssignmentController extends Controller
     ) {}
 
     function index(Request $request){
-        return ApiResponse::success(
+        return ApiResponse::paginated(
             $this->service->paginateTeacherAssignments($request)
         );
     }
@@ -23,12 +23,12 @@ class TeacherSubjectAssignmentController extends Controller
     {
         return ApiResponse::success(
             $this->service->assignTeacher($request),
-            'Subject successfully assigned.'
+            'Teacher successfully assigned the selected subject.'
         );
     }
 
     function mySubjects(Request $request){
-        return ApiResponse::paginated(
+        return ApiResponse::success(
             $this->service->teacherSubjects($request)
         );
     }

@@ -24,5 +24,6 @@ enum ModuleEnum: string
 	case AUDIT            	= "Audit";
 	case USERS            	= "Users";
 	case ACADEMIC_SESSION 	= "Academic Session";
+	case EXAM_TYPE 			= "Exam Types";
 }
 

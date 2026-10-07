@@ -8,6 +8,7 @@ use App\Enums\Permissions\ClassesEnum;
 use App\Enums\Permissions\ExamCredentialEnum;
 use App\Enums\Permissions\ExamEnum;
 use App\Enums\Permissions\ExamManagementEnum;
+use App\Enums\Permissions\ExamTypeEnum;
 use App\Enums\Permissions\IpManagementEnum;
 use App\Enums\Permissions\QuestionEnum;
 use App\Enums\Permissions\ResultEnum;
@@ -40,6 +41,7 @@ class UserAuthorization {
             'Results'           => ResultEnum::values(),
             'Audit'             => AuditEnum::values(),
             'Exam Credentials'  => ExamCredentialEnum::values(),
+            'Exam Types'        => ExamTypeEnum::values(),
             default             => []
         };
     }
@@ -122,6 +124,10 @@ class UserAuthorization {
             [
                 'module' => ModuleEnum::STUDENTS->value,
                 'permissions' => StudentEnum::toSelectOptions()
+            ],
+            [
+                'module' => ModuleEnum::EXAM_TYPE->value,
+                'permissions' => ExamTypeEnum::toSelectOptions()
             ],
         ];
     }

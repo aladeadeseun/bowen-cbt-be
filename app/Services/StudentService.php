@@ -51,8 +51,6 @@ class StudentService extends BaseService
                     $q->where('class_id', $classId);
                 }
             });
-
-
         }
         
         $search = $request->input('search');
