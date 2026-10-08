@@ -49,7 +49,7 @@ class TeacherSubjectAssignmentService extends BaseService
 
         if($request->filled('search')){
             $search = $request->search;
-            $query->whereHas("teacherAssignments", function($q) use ($search){
+            $query->whereHas("teacher", function($q) use ($search){
                 $q->where("name", 'like', "%".$search."%");
             });
         }
