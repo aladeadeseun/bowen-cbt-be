@@ -175,6 +175,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
                 [TeacherSubjectAssignmentController::class, "assignTeacher"]
             );
 
+            Route::get(
+                'teacher-subject-assignments/staff-teacher',
+                [TeacherSubjectAssignmentController::class, 'getAllStaffTeacher']
+            );
+
             Route::apiResource(
                 'questions',
                 QuestionController::class

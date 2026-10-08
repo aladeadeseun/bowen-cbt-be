@@ -6,6 +6,7 @@ use App\Enums\ModuleEnum;
 use App\Exception\AppException;
 use App\Models\User;
 use App\Utility\UserAuthorization;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -58,6 +59,8 @@ class AuthService extends BaseService{
         if(!$user->is_active){
             throw new AppException('Account revoked, contact admin.');
         }
+
+        $user->update(["last_login_ip" => $request->ip(), "last_login_at" => Carbon::now()]);
 
         // 1. Define when it expires (e.g., 1 day from now)
         $expiresAt = now()->addDays(1);

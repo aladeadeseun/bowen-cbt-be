@@ -8,7 +8,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TeacherSubjectAssignment extends Model
 {
     protected $fillable = [
-        'teacher_id', 'class_id', 'subject_id'
+        'teacher_id', 'class_id', 'subject_id', 'can_create_questions', 'can_edit_questions'
+    ];
+
+    protected $casts = [
+        "can_create_questions" =>  'boolean',
+        'can_edit_questions' => 'boolean'
     ];
     //
     function teacher(): BelongsTo{

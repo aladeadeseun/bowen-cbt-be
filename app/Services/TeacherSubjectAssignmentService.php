@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\TeacherEnum;
+use App\Enums\UserType;
 use App\Models\TeacherSubjectAssignment;
+use App\Models\User;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 
@@ -111,5 +113,11 @@ class TeacherSubjectAssignmentService extends BaseService
 
         return $this->model->select()->where("teacher_id", $currentTeacherId)
             ->latest();
+    }
+
+    function getAllStaffTeacher(){
+        if($this->checkPermission(TeacherEnum::ASSIGN_TEACHER->value, false))
+            return User::select("name", "id")->where("user_type", "<>", UserType::ADMIN)->where("is_active", true)->get();
+        return [];
     }
 }

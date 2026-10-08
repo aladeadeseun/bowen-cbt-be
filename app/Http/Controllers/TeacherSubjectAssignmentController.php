@@ -32,4 +32,10 @@ class TeacherSubjectAssignmentController extends Controller
             $this->service->teacherSubjects($request)
         );
     }
+
+    function getAllStaffTeacher(){
+        return ApiResponse::success(
+            $this->service->getAllStaffTeacher()
+        );
+    }
 }
