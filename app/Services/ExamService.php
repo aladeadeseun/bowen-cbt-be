@@ -9,7 +9,6 @@ use App\Models\Exam;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use RuntimeException;
 
 class ExamService extends BaseService
 {

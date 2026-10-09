@@ -9,7 +9,6 @@ use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Utility\Helper;
 use Illuminate\Support\Facades\DB;
-use Carbon\CarbonInterface;
 
 class ExamAttemptService extends BaseService
 {

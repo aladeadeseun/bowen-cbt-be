@@ -12,5 +12,5 @@ enum QuestionEnum: string
     case CREATE_QUESTION = 'create questions';
     case EDIT_QUESTION = 'edit questions';
     case DELETE_QUESTION = 'delete questions';
-    
+    case UPLOAD_IMAGE="upload image";
 }

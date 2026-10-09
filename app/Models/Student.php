@@ -10,11 +10,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
-class Student extends Model  implements HasMedia
+class Student extends Model
 {
     use SoftDeletes;
-    use InteractsWithMedia;
-
+    
     protected $fillable = [
         'student_number',
         'first_name',
@@ -64,11 +63,5 @@ class Student extends Model  implements HasMedia
     public function accessLogs(): HasMany
     {
         return $this->hasMany(ExamAccessLog::class);
-    }
-
-    public function registerMediaCollections(): void
-    {
-        $this->addMediaCollection('photo')
-            ->singleFile();
     }
 }

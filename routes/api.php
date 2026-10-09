@@ -19,6 +19,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\QuestionController;
+use App\Http\Controllers\ServeUploadedFileController;
 
 // Route::get('/user', function (Request $request) {
 //     return $request->user();
@@ -32,261 +33,271 @@ Route::get("/", function(Request $request){
 
 Route::post("login", [AuthController::class, "login"]);
 
-Route::middleware(['auth:sanctum'])->group(function () {
+Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
 
     Route::get(uri:"logout", action:[AuthController::class, "logout"]);    
     Route::get(uri:"current-user", action:[AuthController::class, "currentUser"]);
     Route::post(uri:"change-password", action:[AuthController::class, "changePassword"]);
-    
-    //Route::middleware(['add.perm.to.req', 'log.admin.activity'])
-    Route::prefix('staffs')->group(function(){
 
-        Route::post(uri:"change-password", action:[AuthController::class, "changePassword"]);
+    Route::get(
+        'file-upload/{which}/{file}',
+        [ServeUploadedFileController::class, "serveQuestionImage"]
+    )->name("serve_uploaded_file");
 
-        //Admin Staff API
-        Route::middleware([
-            'has.change.psd.is.active',
-            'add.perm.to.req', 
-            'log.admin.activity'
-        ])->group(function(){
-            Route::apiResource(
-                'academic-sessions',
-                AcademicSessionController::class
-            );
 
-            Route::patch(
-                'academic-sessions/{id}/set-current',
-                [AcademicSessionController::class, 'setCurrent']
-            );
+    //Admin Staff API
+    Route::middleware([
+        'has.change.psd.is.active',
+        'add.perm.to.req', 
+        'log.admin.activity'
+    ])->group(function(){
+        Route::apiResource(
+            'academic-sessions',
+            AcademicSessionController::class
+        );
 
-            Route::apiResource(
-                'classes',
-                SchoolClassController::class
-            );
+        Route::patch(
+            'academic-sessions/{id}/set-current',
+            [AcademicSessionController::class, 'setCurrent']
+        );
 
-            Route::apiResource(
-                'exam-types',
-                ExamTypeController::class
-            );
+        Route::apiResource(
+            'classes',
+            SchoolClassController::class
+        );
 
-            Route::apiResource(
-                'students',
-                StudentController::class
-            )->only(["store", "index", "update"]);
+        Route::apiResource(
+            'exam-types',
+            ExamTypeController::class
+        );
 
-            Route::get(
-                'students/{id}/current-enrollment',
-                [StudentController::class, 'currentEnrollment']
-            );
+        Route::apiResource(
+            'students',
+            StudentController::class
+        )->only(["store", "index", "update"]);
 
-            Route::post(
-                'students/upload',
-                [StudentController::class, 'importStudent']
-            );
+        Route::get(
+            'students/{id}/current-enrollment',
+            [StudentController::class, 'currentEnrollment']
+        );
 
-            Route::get(
-                'students/download-template',
-                [StudentController::class, 'downloadTemplate']
-            );
+        Route::post(
+            'students/upload',
+            [StudentController::class, 'importStudent']
+        );
 
-            Route::patch(
-                'students/enrollments/re-assign',
-                [StudentEnrollmentController::class, 'reAssignStudent']
-                //
-            );
+        Route::get(
+            'students/download-template',
+            [StudentController::class, 'downloadTemplate']
+        );
 
-            //changeStatus
-            Route::patch(
-                'students/enrollments/change-status',
-                [StudentEnrollmentController::class, 'changeStatus']
-                //
-            );
-
-            Route::patch(
-                'students/enrollments/{current_enrollment_id}/reverse-promotion',
-                [StudentEnrollmentController::class, 'reversePromotion']
-            );
-
-            Route::get(
-                'students/{class_id}/enrollments/promotions',
-                [StudentEnrollmentController::class, 'getStudentForPromotion']
-            );
-
-            Route::patch(
-                'students/{next_class_id}/enrollments/promotions',
-                [StudentEnrollmentController::class, 'promoteStudents']
-            );
-
+        Route::patch(
+            'students/enrollments/re-assign',
+            [StudentEnrollmentController::class, 'reAssignStudent']
             //
+        );
 
-            // Route::post(
-            //     'students/enrollments',
-            //     [StudentEnrollmentController::class, "enroll"]
-            // );
-
+        //changeStatus
+        Route::patch(
+            'students/enrollments/change-status',
+            [StudentEnrollmentController::class, 'changeStatus']
             //
-            // Route::get(
-            //     'students/enrollments',
-            //     [StudentEnrollmentController::class, "getStudentEnrollment"]
-            // );
+        );
 
-            // Route::post(
-            //     'enrollments/{id}/promote',
-            //     [StudentEnrollmentController::class, 'promote']
-            // );
+        Route::patch(
+            'students/enrollments/{current_enrollment_id}/reverse-promotion',
+            [StudentEnrollmentController::class, 'reversePromotion']
+        );
 
-            // Route::post(
-            //     'enrollments/{id}/withdraw',
-            //     [StudentEnrollmentController::class, 'withdraw']
-            // );
+        Route::get(
+            'students/{class_id}/enrollments/promotions',
+            [StudentEnrollmentController::class, 'getStudentForPromotion']
+        );
 
-            Route::apiResource(
-                'subjects',
-                SubjectController::class
-            );
+        Route::patch(
+            'students/{next_class_id}/enrollments/promotions',
+            [StudentEnrollmentController::class, 'promoteStudents']
+        );
 
-            // Route::apiResource(
-            //     'student-subjects',
-            //     StudentSubjectController::class
-            // );
+        //
 
-            Route::get(
-                'student-subjects',
-                [StudentSubjectController::class, 'studentSubject']
-            );
+        // Route::post(
+        //     'students/enrollments',
+        //     [StudentEnrollmentController::class, "enroll"]
+        // );
 
-            Route::post(
-                'student-subjects',
-                [StudentSubjectController::class, 'assignSubjectToStudent']
-            );
+        //
+        // Route::get(
+        //     'students/enrollments',
+        //     [StudentEnrollmentController::class, "getStudentEnrollment"]
+        // );
 
-            Route::delete(
-                'student-subjects/{id}',
-                [StudentSubjectController::class, "deleteSubjectAssignToStudent"]
-            );
+        // Route::post(
+        //     'enrollments/{id}/promote',
+        //     [StudentEnrollmentController::class, 'promote']
+        // );
 
-            Route::get(
-                'teacher-subject-assignments',
-                [TeacherSubjectAssignmentController::class, "index"]
-            );
+        // Route::post(
+        //     'enrollments/{id}/withdraw',
+        //     [StudentEnrollmentController::class, 'withdraw']
+        // );
 
-            Route::post(
-                'teacher-subject-assignments',
-                [TeacherSubjectAssignmentController::class, "assignTeacher"]
-            );
+        Route::apiResource(
+            'subjects',
+            SubjectController::class
+        );
 
-            Route::get(
-                'teacher-subject-assignments/staff-teacher',
-                [TeacherSubjectAssignmentController::class, 'getAllStaffTeacher']
-            );
+        // Route::apiResource(
+        //     'student-subjects',
+        //     StudentSubjectController::class
+        // );
 
-            Route::apiResource(
-                'questions',
-                QuestionController::class
-            )->only(["index", "store", 'update']);
+        Route::get(
+            'student-subjects',
+            [StudentSubjectController::class, 'studentSubject']
+        );
 
-            Route::apiResource(
-                'exams',
-                ExamController::class
-            )->only(["index", "store", "update"]);
+        Route::post(
+            'student-subjects',
+            [StudentSubjectController::class, 'assignSubjectToStudent']
+        );
 
-            Route::put(
-                'exams/{id}/add-question',
-                [ExamController::class, 'addQuestionToExam']
-            );
+        Route::delete(
+            'student-subjects/{id}',
+            [StudentSubjectController::class, "deleteSubjectAssignToStudent"]
+        );
 
-            // Route::post(
-            //     'exams/{id}/publish',
-            //     [ExamController::class, 'publish']
-            // );
+        Route::get(
+            'teacher-subject-assignments',
+            [TeacherSubjectAssignmentController::class, "index"]
+        );
 
-            // Route::post(
-            //     'exams/{id}/cancel',
-            //     [ExamController::class, 'cancel']
-            // );
+        Route::post(
+            'teacher-subject-assignments',
+            [TeacherSubjectAssignmentController::class, "assignTeacher"]
+        );
 
-            Route::apiResource(
-                'exam-questions',
-                ExamQuestionController::class
-            )->only(["index", "update"]);
+        Route::get(
+            'teacher-subject-assignments/staff-teacher',
+            [TeacherSubjectAssignmentController::class, 'getAllStaffTeacher']
+        );
 
-            Route::get(
-                'exam-credentials',
-                [ExamCredentialController::class, 'getCredentials']
-            );
+        Route::apiResource(
+            'questions',
+            QuestionController::class
+        )->only(["index", "store", 'update']);
 
-            Route::post(
-                'exam-credentials/generate',
-                [ExamCredentialController::class, 'generate']
-            );
+        Route::post(
+            'questions/upload-image',
+            [QuestionController::class, "uploadImage"]
+        );
 
-            Route::patch(
-                'exam-credentials/{id}/toggle',
-                [ExamCredentialController::class, 'toggle']
-            );
+        //getDateFilter
+        Route::get(
+            'questions/date-filters',
+            [QuestionController::class, "getDateFilter"]
+        );
 
-            Route::apiResource(
-                'exam-ip-rules',
-                ExamIpRuleController::class
-            )->only(["index", "store", "destroy"]);
+        Route::apiResource(
+            'exams',
+            ExamController::class
+        )->only(["index", "store", "update"]);
 
-            Route::get(
-                'exam-access-logs',
-                [ExamAccessLogController::class, 'index']
-            );
+        Route::put(
+            'exams/{id}/add-question',
+            [ExamController::class, 'addQuestionToExam']
+        );
 
-            // Route::get(
-            //     'audit-logs',
-            //     [AuditLogController::class, 'index']
-            // );
+        // Route::post(
+        //     'exams/{id}/publish',
+        //     [ExamController::class, 'publish']
+        // );
 
-            Route::post(
-                'exam-attempts/{id}/re-permit',
-                [ExamAttemptController::class, 'rePermit']
-            );
+        // Route::post(
+        //     'exams/{id}/cancel',
+        //     [ExamController::class, 'cancel']
+        // );
 
-            //End Admin Route
+        Route::apiResource(
+            'exam-questions',
+            ExamQuestionController::class
+        )->only(["index", "update"]);
 
+        Route::get(
+            'exam-credentials',
+            [ExamCredentialController::class, 'getCredentials']
+        );
 
-            //Teacher Route
-            Route::get(
-                'teachers/subjects',
-                [TeacherSubjectAssignmentController::class, 'mySubjects']
-            );
+        Route::post(
+            'exam-credentials/generate',
+            [ExamCredentialController::class, 'generate']
+        );
 
-            // Route::get(
-            //     'questions',
-            //     [QuestionController::class, 'myQuestions']
-            // );
+        Route::patch(
+            'exam-credentials/{id}/toggle',
+            [ExamCredentialController::class, 'toggle']
+        );
 
-            // Route::post(
-            //     'questions',
-            //     [QuestionController::class, 'store']
-            // );
+        Route::apiResource(
+            'exam-ip-rules',
+            ExamIpRuleController::class
+        )->only(["index", "store", "destroy"]);
 
-            // Route::put(
-            //     'questions/{id}',
-            //     [QuestionController::class, 'update']
-            // );
+        Route::get(
+            'exam-access-logs',
+            [ExamAccessLogController::class, 'index']
+        );
 
-            // Route::delete(
-            //     'questions/{id}',
-            //     [QuestionController::class, 'destroy']
-            // );
+        // Route::get(
+        //     'audit-logs',
+        //     [AuditLogController::class, 'index']
+        // );
 
-            Route::get("users/all-permissions",[UserController::class, "getPermissions"]);
-            Route::apiResource("users", UserController::class)->only(["store", "update", "index"]);
-            Route::patch("users/{id}/toggle-account", [UserController::class, "toggleStaffAccount"]);
-            Route::get("users/{id}/permissions", [UserController::class, "getUserPermission"]);
-            Route::put("users/{id}/save-permission", [UserController::class, "savePermission"]);
-            //
-            Route::patch("users/{id}/reset-password", [UserController::class, "resetUserPassword"]);
+        Route::post(
+            'exam-attempts/{id}/re-permit',
+            [ExamAttemptController::class, 'rePermit']
+        );
 
-            //End Teacher Route
-        });//end middleware
+        //End Admin Route
 
 
-    });//end staff prefix
+        //Teacher Route
+        Route::get(
+            'teachers/subjects',
+            [TeacherSubjectAssignmentController::class, 'mySubjects']
+        );
+
+        // Route::get(
+        //     'questions',
+        //     [QuestionController::class, 'myQuestions']
+        // );
+
+        // Route::post(
+        //     'questions',
+        //     [QuestionController::class, 'store']
+        // );
+
+        // Route::put(
+        //     'questions/{id}',
+        //     [QuestionController::class, 'update']
+        // );
+
+        // Route::delete(
+        //     'questions/{id}',
+        //     [QuestionController::class, 'destroy']
+        // );
+
+        Route::get("users/all-permissions",[UserController::class, "getPermissions"]);
+        Route::apiResource("users", UserController::class)->only(["store", "update", "index"]);
+        Route::patch("users/{id}/toggle-account", [UserController::class, "toggleStaffAccount"]);
+        Route::get("users/{id}/permissions", [UserController::class, "getUserPermission"]);
+        Route::put("users/{id}/save-permission", [UserController::class, "savePermission"]);
+        //
+        Route::patch("users/{id}/reset-password", [UserController::class, "resetUserPassword"]);
+
+        //End Teacher Route
+    });//end middleware
+    //Admin Staff API
 
     Route::prefix('students')->group(function(){
         //Route::get("exam/me");
@@ -295,4 +306,5 @@ Route::middleware(['auth:sanctum'])->group(function () {
         //Route::get("exam/attempt");
         //Route::get("exam/attempt/{}");
     });
+
 });

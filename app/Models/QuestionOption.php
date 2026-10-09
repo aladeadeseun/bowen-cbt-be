@@ -8,4 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 class QuestionOption extends Model
 {
     use HasUuids;
+    protected $fillable = ['option_text', 'is_correct'];
+    protected $casts = ['is_correct' => "boolean"];
 }

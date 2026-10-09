@@ -2,22 +2,31 @@
 
 namespace App\Services;
 
+use App\Enums\ModuleEnum;
+use App\Enums\Permissions\QuestionEnum;
 use App\Models\Question;
+use App\Utility\FileUploader;
 use App\Utility\Helper;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
-
+use Illuminate\Support\Facades\Storage;
 class QuestionService extends BaseService
 {
     public function __construct(
         protected Question $question
     ) {
+        
+        parent::__construct(
+            ...Helper::getPermissionArg(ModuleEnum::QUESTION)
+        );
+
         $this->model = $question;
 
         $this->defaultRelations = [
-            'subject',
-            'creator',
+            'subject:id,name',
+            'creator:id,name',
             'options',
+            'class:id,name'
         ];
     }
 
@@ -39,47 +48,62 @@ class QuestionService extends BaseService
             'is_active' => ['boolean'],
 
             'options' => [
-                'array',
+                'required', 'array',
             ],
 
             'options.*.option_text' => [
                 'required',
                 'string',
                 'max:100',
-                'min:2'
+                'min:1'
             ],
 
             'options.*.is_correct' => [
                 'boolean',
             ],
 
-            'options.*.sort_order' => [
-                'integer',
-            ],
+            // 'options.*.sort_order' => [
+            //     'integer',
+            // ],
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048', // Validation for diagram image
         ]);
     }
 
     public function paginateQuestions(Request $request) {
 
-        $subjectId = Helper::isNumeric($request->input("subject_id"));
+        $this->checkPermission(QuestionEnum::VIEW_QUESTION->value);
 
-        $classId = Helper::isNumeric($request->input('class_id'));
-        
-        $query = $this->model->with($this->defaultRelations)->where(
-            "class_id", $classId
-        )->where(
-            "subject_id", $subjectId
-        );
+        $query = $this->model->with($this->defaultRelations);
 
-        $perPage = min((int) $request->input('per_page', 20), 100);
+        $subjectId = Helper::isNumeric($request->input("subject_id"), false);
 
-        return $query->latest()->paginate($perPage);
+        if($subjectId){
+            $query->where("subject_id", $subjectId);
+        }
+
+        $classId = Helper::isNumeric($request->input('class_id'), false);
+        if($classId){
+            $query->where("class_id", $classId);
+        }
+
+        if($request->filled('date_filter')){
+            $query->where("date_filter", $request->input('date_filter'));
+        }
+
+        return $query->latest()->paginate($this->getPerPage($request));
+    }
+
+    function getDateFilter(){
+        return $this->model->distinct("date_filter")->select('date_filter')->get();
     }
 
     public function createQuestion(Request $request): Question {
+
+        $this->checkPermission(QuestionEnum::CREATE_QUESTION->value);
+
         $data = $this->validateInput($request);
 
-        $data['created_by'] = $request->user()->id();
+        $data['creator_id'] = $request->user()->id;
 
         $options = $data['options'] ?? [];
 
@@ -87,6 +111,7 @@ class QuestionService extends BaseService
 
         return DB::transaction(
             function () use ($data, $options) {
+                $data['date_filter'] = date("Y-m-d");
                 $question = $this->model->create($data);
 
                 if ($options) {
@@ -94,18 +119,36 @@ class QuestionService extends BaseService
                         $options
                     );
                 }
-
-                return $question->load(
-                    $this->defaultRelations
-                );
+                return $question->load($this->defaultRelations);
             }
         );
+    }
+
+    public function uploadImage(Request $request)
+    {
+        $this->checkPermission(QuestionEnum::UPLOAD_IMAGE->value);
+
+        $request->validate([
+            'image' => [
+                'required',
+                'image',
+                'mimes:jpg,jpeg,png,webp,gif',
+                'max:1024',
+            ],
+        ]);
+
+        return FileUploader::getFileUploadUrl(FileUploader::doUpload(
+            file:$request->file('image'),
+            dir:config("file_upload.question_upload_dir")
+        ));
     }
 
     public function updateQuestion(
         int $id,
         Request $request
     ): Question {
+
+        $this->checkPermission(QuestionEnum::EDIT_QUESTION->value);
 
         $data = $this->validateInput($request);
 

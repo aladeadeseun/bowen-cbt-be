@@ -3,38 +3,27 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Spatie\MediaLibrary\HasMedia;
-use Spatie\MediaLibrary\InteractsWithMedia;
 
-class Question extends Model implements HasMedia
+class Question extends Model 
 {
-    use InteractsWithMedia;
-
     protected $fillable = [
         'subject_id',
-        'teacher_id',
         'question',
-        'type',
-        'difficulty',
-        'default_mark',
+        //'type',
+        //'default_mark',
         'is_active',
+        'class_id',
+        'date_filter',
+        'creator_id'
     ];
 
     protected $casts = [
-        'default_mark' => 'decimal:2',
+        //'default_mark' => 'decimal:2',
         'is_active' => 'boolean',
     ];
-
-    // ...
-
-    public function registerMediaCollections(): void
-    {
-        $this->addMediaCollection('question_images');
-    }
 
     public function subject(): BelongsTo
     {
@@ -43,7 +32,12 @@ class Question extends Model implements HasMedia
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, "user_id", "id");
+        return $this->belongsTo(User::class, "creator_id", "id");
+    }
+
+    public function class(): BelongsTo
+    {
+        return $this->belongsTo(SchoolClass::class, "class_id", "id");
     }
 
     public function options(): HasMany

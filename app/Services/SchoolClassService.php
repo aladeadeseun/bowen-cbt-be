@@ -9,7 +9,6 @@ use App\Models\SchoolClass;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Support\Str;
 class SchoolClassService extends BaseService
 {
     public function __construct(

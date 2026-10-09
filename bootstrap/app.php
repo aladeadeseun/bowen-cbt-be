@@ -5,9 +5,11 @@ use App\Exception\ImportException;
 use App\Exception\ValidationBagsException;
 use App\Http\Middleware\AddPermissionToRequest;
 use App\Http\Middleware\HasChangePasswordAndAccountActive;
+use App\Http\Middleware\JwtCookieParser;
 use App\Http\Middleware\LogAdminActivity;
 use App\Utility\Helper;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Encryption\MissingAppKeyException;
 use Illuminate\Foundation\Application;
@@ -27,12 +29,17 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        //apiPrefix: '',
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
+            'jwt.cookie' => JwtCookieParser::class,
             'log.admin.activity' => LogAdminActivity::class,
             'has.change.psd.is.active' => HasChangePasswordAndAccountActive::class,
             'add.perm.to.req'=>AddPermissionToRequest::class
+        ])->priority([
+            JwtCookieParser::class,
+            Authenticate::class
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

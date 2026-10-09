@@ -36,4 +36,18 @@ class QuestionController extends Controller
             'Question updated successfully.'
         );
     }
+
+    public function uploadImage(Request $request){
+        return ApiResponse::success(
+            $this->service->uploadImage($request),
+            "Image successfully uploaded"
+        );
+    }
+
+    public function getDateFilter(){
+        return ApiResponse::success(
+            $this->service->getDateFilter(),
+            "Date filter retrieved successfully."
+        );
+    }
 }
