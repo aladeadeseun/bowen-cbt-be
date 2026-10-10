@@ -17,7 +17,8 @@ class Question extends Model
         'is_active',
         'class_id',
         'date_filter',
-        'creator_id'
+        'creator_id',
+        'hash'
     ];
 
     protected $casts = [

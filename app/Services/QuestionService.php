@@ -4,12 +4,17 @@ namespace App\Services;
 
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\QuestionEnum;
+use App\Exception\AppException;
+use App\Exception\ValidationBagsException;
 use App\Models\Question;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\TeacherSubjectAssignment;
 use App\Utility\FileUploader;
 use App\Utility\Helper;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+
 class QuestionService extends BaseService
 {
     public function __construct(
@@ -30,6 +35,39 @@ class QuestionService extends BaseService
         ];
     }
 
+    private function generateQuestionHash(
+        string $questionText, 
+        string | int $subjectId,
+        string | int $classId,
+        string | int | null $id=null,
+    ): string {
+        // 1. Strip HTML tags, convert to lowercase, and normalize whitespace
+        $normalized = strtolower(trim(strip_tags($questionText)));
+        
+        // Optional: Remove punctuation if you want to catch identical questions with minor typos/punctuation differences
+        $normalized = preg_replace('/[^\p{L}\p{N}\s]/u', '', $normalized);
+
+        // 2. Generate a SHA-256 hash
+        $hash = hash('sha256', $normalized);
+
+        $query = Question::select('id')
+            ->where("class_id", $classId)
+            ->where('subject_id', $subjectId)
+            ->where('hash', $hash);
+
+        if($id){
+            $query->where('id', "<>", $id);
+        }
+
+        if($query->limit(1)->first()){
+            //['question_text' => ]
+            $msg = 'This exact question already exists in the question bank.';
+            throw new ValidationBagsException($msg, ["question"=>[$msg]]);
+        }
+
+        return $hash;
+    }
+
     private function validateInput(Request $request){
         return $request->validate([
             'subject_id' => [
@@ -43,6 +81,7 @@ class QuestionService extends BaseService
             'question' => [
                 'required',
                 'string',
+                'min:3',
             ],
             
             'is_active' => ['boolean'],
@@ -69,22 +108,36 @@ class QuestionService extends BaseService
         ]);
     }
 
+    private function checkIfAssignToMe(string | int $subjectId, string | int $classId, int $myId){
+        //check the subject was assign to the user trying to view the question
+        $wasAssignedToMe = TeacherSubjectAssignment::select("id")
+            ->where("class_id", $classId)
+            ->where("subject_id", $subjectId)
+            ->where("teacher_id", $myId)
+            ->limit(1)->first();
+        
+        if(!$wasAssignedToMe){
+            throw new AppException('You are not authorized to access resources.');
+        }
+    }
+
     public function paginateQuestions(Request $request) {
 
-        $this->checkPermission(QuestionEnum::VIEW_QUESTION->value);
+        $canView = $this->checkPermission(QuestionEnum::VIEW_QUESTION->value, false);
 
-        $query = $this->model->with($this->defaultRelations);
+        $subjectId = Helper::isNumeric($request->input("subject_id"));
+        $classId = Helper::isNumeric($request->input('class_id'));
 
-        $subjectId = Helper::isNumeric($request->input("subject_id"), false);
-
-        if($subjectId){
-            $query->where("subject_id", $subjectId);
+        if(!$canView){
+            $this->checkIfAssignToMe($subjectId, $classId, $request->user()->id);
         }
 
-        $classId = Helper::isNumeric($request->input('class_id'), false);
-        if($classId){
-            $query->where("class_id", $classId);
-        }
+        $query = $this->model->with($this->defaultRelations)
+                ->where("subject_id", $subjectId)
+                ->where("class_id", $classId);
+        
+
+        
 
         if($request->filled('date_filter')){
             $query->where("date_filter", $request->input('date_filter'));
@@ -97,11 +150,15 @@ class QuestionService extends BaseService
         return $this->model->distinct("date_filter")->select('date_filter')->get();
     }
 
-    public function createQuestion(Request $request): Question {
+    public function createQuestion(Request $request): void {
 
-        $this->checkPermission(QuestionEnum::CREATE_QUESTION->value);
+        $canAdd = $this->checkPermission(QuestionEnum::CREATE_QUESTION->value, false);
 
         $data = $this->validateInput($request);
+
+        if(!$canAdd){
+            $this->checkIfAssignToMe($data['subject_id'], $data['class_id'], $request->user()->id);
+        }
 
         $data['creator_id'] = $request->user()->id;
 
@@ -109,7 +166,15 @@ class QuestionService extends BaseService
 
         unset($data['options']);
 
-        return DB::transaction(
+        $data['hash'] = $this->generateQuestionHash(
+            $data['question'],
+            $data['subject_id'], 
+            $data['class_id'], 
+        );
+
+        //return $data;
+
+        DB::transaction(
             function () use ($data, $options) {
                 $data['date_filter'] = date("Y-m-d");
                 $question = $this->model->create($data);
@@ -119,7 +184,7 @@ class QuestionService extends BaseService
                         $options
                     );
                 }
-                return $question->load($this->defaultRelations);
+                //return $question->load($this->defaultRelations);
             }
         );
     }
@@ -148,23 +213,30 @@ class QuestionService extends BaseService
         Request $request
     ): Question {
 
-        $this->checkPermission(QuestionEnum::EDIT_QUESTION->value);
+        $canEdit = $this->checkPermission(QuestionEnum::EDIT_QUESTION->value, false);
 
         $data = $this->validateInput($request);
 
+        if(!$canEdit){
+            $this->checkIfAssignToMe($data['subject_id'], $data['class_id'], $request->user()->id);
+        }
+
         /** @disregard P1005 */
-        $data['created_by'] = $request->user()->id();
+        $data['creator_id'] = $request->user()->id();
 
         $options = $data['options'] ?? [];
 
         unset($data['options']);
 
+        $data['hash'] = $this->generateQuestionHash(
+            $data['question'], 
+            $data['subject_id'], 
+            $data['class_id'], 
+            $id
+        );
+
         return DB::transaction(
-            function () use (
-                $id,
-                $data,
-                $options
-            ) {
+            function () use ($id, $data, $options) {
 
                 $question = $this->model->findOrFail($id);
 
@@ -183,5 +255,52 @@ class QuestionService extends BaseService
                 );
             }
         );
+    }
+
+    function getClassAndSubject(Request $request, string $from){
+        
+        $canAdd     = false;
+        $canEdit    = false;
+        $canView    = false;
+
+        if($from === "add"){
+            $canAdd = $this->checkPermission(QuestionEnum::CREATE_QUESTION->value, false);
+        }
+        else if($from === "edit"){
+            $canEdit = $this->checkPermission(QuestionEnum::EDIT_QUESTION->value, false);
+        }
+        else if($from === "view"){
+            $canView = $this->checkPermission(QuestionEnum::VIEW_QUESTION->value, false);
+        }
+
+        //TeacherSubjectAssignment::with([])->select() 
+        if(($from === "add" && $canAdd) || ($from === "edit" && $canEdit) || ($from === "view" && $canView)){
+            $subjects = Subject::withoutTrashed()->select("id", "name")->get();
+            $classes = SchoolClass::withoutTrashed()->select("id", "name")->get();
+
+            return [
+                "subjects"  => $subjects,
+                "classes"   => $classes
+            ];
+        }
+
+        $userId = $request->user()->id;
+
+        $assignedSub = TeacherSubjectAssignment::with([
+            "subject:id,name",
+            "class:id,name"
+        ])->where("id", $userId)->get();
+
+        $output = [
+            "subjects"  => [],
+            "classes"   => []
+        ];
+
+        foreach($assignedSub as $as){
+            $output['subjects'][] = $as->subject;
+            $output['classes'][] = $as->class;
+        }
+
+        return $output;
     }
 }

@@ -23,8 +23,9 @@ class QuestionController extends Controller
 
     public function store(Request $request)
     {
+        $this->service->createQuestion($request);
         return ApiResponse::created(
-            $this->service->createQuestion($request),
+            null,
             'Question created successfully.'
         );
     }
@@ -48,6 +49,13 @@ class QuestionController extends Controller
         return ApiResponse::success(
             $this->service->getDateFilter(),
             "Date filter retrieved successfully."
+        );
+    }
+
+    function getClassAndSubject(Request $request, string $from){
+        return ApiResponse::success(
+            $this->service->getClassAndSubject($request, $from),
+            "Subject and class retrieved successfully."
         );
     }
 }

@@ -198,6 +198,11 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             [QuestionController::class, "getDateFilter"]
         );
 
+        Route::get(
+            'questions/subject-class/{from}',
+            [QuestionController::class, "getClassAndSubject"]
+        );
+
         Route::apiResource(
             'exams',
             ExamController::class
