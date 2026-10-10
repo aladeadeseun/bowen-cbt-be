@@ -32,8 +32,10 @@ class QuestionController extends Controller
 
     public function update(Request $request, string | int $id)
     {
+        $this->service->updateQuestion($id, $request);
+
         return ApiResponse::success(
-            $this->service->updateQuestion($id, $request),
+            null,
             'Question updated successfully.'
         );
     }
@@ -56,6 +58,21 @@ class QuestionController extends Controller
         return ApiResponse::success(
             $this->service->getClassAndSubject($request, $from),
             "Subject and class retrieved successfully."
+        );
+    }
+
+    function getOneQuestion(Request $request, string $id){
+        return ApiResponse::success(
+            $this->service->getOneQuestion($request, $id),
+            "Question retrieved successfully"
+        );
+    }
+
+    function toggleQuestion(Request $request, string $id){
+        $question = $this->service->toggleQuestion($request, $id);
+        return ApiResponse::success(
+            $question,
+            "Question successfully " . $question->is_active ? "activated." : "de-activated."
         );
     }
 }

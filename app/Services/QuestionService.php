@@ -211,7 +211,7 @@ class QuestionService extends BaseService
     public function updateQuestion(
         int $id,
         Request $request
-    ): Question {
+    ): void {
 
         $canEdit = $this->checkPermission(QuestionEnum::EDIT_QUESTION->value, false);
 
@@ -222,7 +222,7 @@ class QuestionService extends BaseService
         }
 
         /** @disregard P1005 */
-        $data['creator_id'] = $request->user()->id();
+        $data['creator_id'] = $request->user()->id;
 
         $options = $data['options'] ?? [];
 
@@ -235,7 +235,7 @@ class QuestionService extends BaseService
             $id
         );
 
-        return DB::transaction(
+        DB::transaction(
             function () use ($id, $data, $options) {
 
                 $question = $this->model->findOrFail($id);
@@ -245,14 +245,12 @@ class QuestionService extends BaseService
                 if ($options !== null) {
                     $question->options()->delete();
 
-                    $question->options()->createMany(
-                        $options
-                    );
+                    $question->options()->createMany($options);
                 }
 
-                return $question->fresh(
-                    $this->defaultRelations
-                );
+                // return $question->fresh(
+                //     $this->defaultRelations
+                // );
             }
         );
     }
@@ -302,5 +300,33 @@ class QuestionService extends BaseService
         }
 
         return $output;
+    }
+
+    function getOneQuestion(Request $request, string $id){
+
+        $question = $this->model->with($this->defaultRelations)->findOrFail($id);
+
+        $canEdit = $this->checkPermission(QuestionEnum::EDIT_QUESTION->value, false);
+
+        if(!$canEdit){
+            $this->checkIfAssignToMe($question->subject_id, $question->class_id, $request->user()->id);
+        }
+
+        return $question;
+    }
+
+    function toggleQuestion(Request $request, string $id){
+
+        $question = $this->model->findOrFail($id);
+
+        $canEdit = $this->checkPermission(QuestionEnum::EDIT_QUESTION->value, false);
+
+        if(!$canEdit){
+            $this->checkIfAssignToMe($question->subject_id, $question->class_id, $request->user()->id);
+        }
+
+        $question->update(["is_active" => $question->is_active]);
+
+        return $this->model->with($this->defaultRelations)->find($question->id);
     }
 }

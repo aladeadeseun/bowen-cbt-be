@@ -203,6 +203,17 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             [QuestionController::class, "getClassAndSubject"]
         );
 
+        Route::get(
+            'questions/{id}/fetch',
+            [QuestionController::class, 'getOneQuestion']
+        );
+
+        //
+        Route::get(
+            'questions/{id}/toggle',
+            [QuestionController::class, 'toggleQuestion']
+        );
+
         Route::apiResource(
             'exams',
             ExamController::class
