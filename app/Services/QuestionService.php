@@ -325,7 +325,7 @@ class QuestionService extends BaseService
             $this->checkIfAssignToMe($question->subject_id, $question->class_id, $request->user()->id);
         }
 
-        $question->update(["is_active" => $question->is_active]);
+        $question->update(["is_active" => !$question->is_active]);
 
         return $this->model->with($this->defaultRelations)->find($question->id);
     }

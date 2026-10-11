@@ -209,7 +209,7 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         );
 
         //
-        Route::get(
+        Route::patch(
             'questions/{id}/toggle',
             [QuestionController::class, 'toggleQuestion']
         );

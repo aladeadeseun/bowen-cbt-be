@@ -72,7 +72,7 @@ class QuestionController extends Controller
         $question = $this->service->toggleQuestion($request, $id);
         return ApiResponse::success(
             $question,
-            "Question successfully " . $question->is_active ? "activated." : "de-activated."
+            "Question successfully ".($question->is_active ? "activated." : "de-activated.")
         );
     }
 }
