@@ -115,4 +115,9 @@ class AcademicSessionService extends BaseService
 
         return $session->fresh();
     }
+
+    function getCurrentAcademicSession(){
+        //($this->model)
+        return ($this->model)::getCurrentAcademicSession(false);
+    }
 }

@@ -193,14 +193,11 @@ class StudentEnrollmentService extends BaseService
     {
         $this->checkPermission(StudentEnum::PROMOTE_STUDENT->value);
 
-        // 1. Automatically fetch the current active academic session
-        $currentAcadSession = AcademicSession::select("id", "name")->current()->first();
+        //I use scope here, the definition is in the Academic Session
+        //$currentAcadSession = AcademicSession::select()->current()->first();
 
-        if (!$currentAcadSession) {
-            throw new AppException(
-                'No active academic session has been set. Please set a current session before running promotions.'
-            );
-        }
+        // 1. Automatically fetch the current active academic session
+        $currentAcadSession = AcademicSession::getCurrentAcademicSession(true);
 
         $request->merge(["next_class_id" => $next_class_id]);
 

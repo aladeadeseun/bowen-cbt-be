@@ -25,7 +25,7 @@ class ExamTypeService extends BaseService
 
     public function getExamTypes(Request $request): Collection {
 
-        $this->checkPermission(ExamTypeEnum::VIEW_EXAM_TYPE->value);
+        //$this->checkPermission(ExamTypeEnum::VIEW_EXAM_TYPE->value);
 
         $query = $this->model;
 

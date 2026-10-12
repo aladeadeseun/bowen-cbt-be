@@ -2,7 +2,9 @@
 namespace App\Enums;
 
 use App\Traits\EnumHelpers;
+use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
+#[TypeScript]
 enum StudentEnrollmentEnum: string
 {
     use EnumHelpers;

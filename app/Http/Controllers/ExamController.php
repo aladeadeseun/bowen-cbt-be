@@ -51,7 +51,15 @@ class ExamController extends Controller
             $this->service->addQuestion(
                 $request,
                 $id
-            )
+            ),
+            "Question added to exam successfully."
+        );
+    }
+
+    function getOneExam(Request $request, string | int $id){
+        return ApiResponse::success(
+            $this->service->getOneExam($id),
+            "Exam retrieved successfully"
         );
     }
 }

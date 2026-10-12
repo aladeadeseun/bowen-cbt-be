@@ -2,13 +2,18 @@
 
 namespace App\Services;
 
+use App\Enums\ExamStatusEnum;
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\ExamEnum;
+use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
 use App\Models\Exam;
+use App\Rules\ActiveCurrentSession;
 use App\Utility\Helper;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Enum;
 
 class ExamService extends BaseService
 {
@@ -21,26 +26,46 @@ class ExamService extends BaseService
         $this->model = $exam;
 
         $this->defaultRelations = [
-            'academicSession',
-            'schoolClass',
-            'subject',
-            'questions.options',
+            'academicSession:id,name',
+            'class:id,name',
+            'subject:id,name',
+            'examType:id,name'
+            //'questions.options',
         ];
     }
 
     private function validateInput(Request $request){
         return $request->validate([
-            "academic_session_id"       => [ 'required', 'integer', 'exists:academic_sessions,id',],
-            "class_id"                  => [ 'required', 'integer', 'exists:classes,id',],
-            'subject_id'                => [ 'required', 'integer','exists:subjects,id', ],
-            'exam_type_id'              => [ 'required', 'integer','exists:exam_types,id', ],
+            //"academic_session_id"       => [ 'required', 'integer', 'exists:academic_sessions,id',],
+            'academic_session_id'       => [ 
+                'required', 
+                'exists:academic_sessions,id', 
+                new ActiveCurrentSession
+            ],
+
+            "class_id"                  => [ 
+                'required', 'integer', 
+                Rule::exists("classes", "id")->withoutTrashed()
+            ],
+
+            'subject_id'                => [ 
+                'required', 'integer',
+                Rule::exists("subjects", "id")->withoutTrashed()
+            ],
+
+            'exam_type_id'              => [ 
+                'required', 
+                'integer',
+                Rule::exists("exam_types", "id")->withoutTrashed()
+            ],
             'instructions'              => [ 'nullable', 'string', 'max:3000' ],
-            'duration_minutes'          => [ 'required', 'integer', 'between:1,800' ],
+            'duration_minutes'          => [ 'required', 'integer', 'between:1,600' ],
             'total_marks'               => [ 'required', 'integer', 'between:1,9999' ],
             'starts_at'                 => [ 'required', 'date' ],
             'ends_at'                   => [ 'required', 'date', 'after:starts_at' ],
             'randomize_options'         => [ 'required', 'boolean' ],
-            'show_result_to_students'   => [ 'required', 'boolean' ]
+            'show_result_to_students'   => [ 'required', 'boolean' ],
+            'status'                    => [ 'sometimes', new Enum(ExamStatusEnum::class) ],
         ]);
     }
 
@@ -48,13 +73,10 @@ class ExamService extends BaseService
         
         $this->checkPermission(ExamEnum::VIEW_EXAM->value);
 
-        $query = $this->model->with([
-            'academicSession',
-            'schoolClass',
-            'subject',
-        ]);
+        $query = $this->model->with($this->defaultRelations)
+                ->withCount(["questions", "students"]);
 
-        $sessionId = Helper::isNumeric($request->input("session_id"));
+        $sessionId = Helper::isNumeric($request->input("academic_session_id"));
 
         $query->where('academic_session_id', $sessionId);
 
@@ -87,13 +109,18 @@ class ExamService extends BaseService
             'class_id', $data['class_id']
         )->where(
             'exam_type_id', $data['exam_type_id']
-        );
+        )->limit(1)->first();
 
         if($exists){
-            throw new AppException("Exam with selected data already exists.");
+            throw new AppException("Exam with session, subject, class and exam type already exists.");
         }
 
-        return $this->model->create($data);
+        $exam = $this->model->create($data);
+
+        return $this->model->newQuery()
+            ->with($this->defaultRelations)
+            ->withCount(["questions", "students"])
+            ->find($exam->id);
     }
 
     public function updateExam(Request $request, int $id): Exam {
@@ -192,5 +219,84 @@ class ExamService extends BaseService
         // );
 
         return $data['question_ids'];
+    }
+
+    public function addStudent(Request $request, string | int $examId): Exam {
+
+        $this->checkPermission(ExamEnum::ADD_STUDENT->value);
+
+        $exam = $this->model->findOrFail($examId);
+
+        $data = $request->validate([
+            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids.*' => [
+                    'integer', 
+                    'required',
+                    Rule::exists('student_enrollments', 'student_id')->where(function ($query) use ($exam) {
+                        return $query->where('class_id', $exam->class_id)
+                            ->where('academic_session_id', $exam->academic_session_id)
+                            ->where('active', StudentEnrollmentEnum::ACTIVE->value);
+                    }),
+                ],
+        ]);
+
+        /**
+         * 
+         * Why sync() is perfect for this:
+         * 
+         * It looks at the array of IDs you pass.
+         * 
+         * Any ID currently in the pivot table for that exam that is not in your array gets deleted/detached.
+         * 
+         * Any ID in your array that isn't currently there gets attached.
+         * 
+         * Any ID that is already there remains untouched.
+         * 
+         * It handles everything in a single, clean database operation!
+         */
+
+        $exam->questions()->sync($data['question_ids']);
+
+        /**
+         * This line of code adds or updates a specific question relationship on an exam's many-to-many pivot table without deleting any of the existing questions already linked to that exam.
+         * 
+         * Here is a detailed breakdown of how each part works:
+         * 
+         * 1. $exam->questions()
+         * This accesses the many-to-many relationship method defined on your Exam model (which connects exams to questions via a pivot table, usually named exam_question).
+         * 
+         * 2. syncWithoutDetaching()
+         * Unlike standard sync() (which completely wipes out old relations not included in your new list) or attach() (which can cause duplicate entry errors if the ID is already attached), syncWithoutDetaching() behaves like this:
+         * 
+         * If the question is already attached: It leaves it alone (or updates its pivot data if specified).
+         * 
+         * If the question is NOT yet attached: It adds it to the pivot table.
+         * 
+         * Other existing questions: Any other questions already linked to this exam that are not mentioned in this method call remain untouched and safe.
+         * 
+         * 3. [$questionId => $pivotData] (The Argument)
+         * 
+         * This is an associative array used when your pivot table has extra columns (additional fields besides just the foreign keys, such as score, section_number, or sort_order).
+         * 
+         * The Key ($questionId): The primary ID of the question you want to sync (e.g., 12).
+         * 
+         * The Value ($pivotData): An array of extra column data to save into the pivot table row for that relationship.
+         */
+        // $exam->questions()->syncWithoutDetaching([
+        //     $questionId => $pivotData,
+        // ]);
+
+        // return $exam->fresh(
+        //     $this->defaultRelations
+        // );
+
+        return $data['question_ids'];
+    }
+
+    public function getOneExam(string | int $id): Exam{
+        return $this->model->newQuery()
+            ->with($this->defaultRelations)
+            ->withCount(["questions", "students"])
+            ->findOrFail($id);
     }
 }

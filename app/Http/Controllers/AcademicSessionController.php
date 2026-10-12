@@ -53,10 +53,17 @@ class AcademicSessionController extends Controller
         );
     }
 
-    function destroy(string | int $id){
-        $this->service->delete($id);
-        return ApiResponse::deleted(
-            "Academic session successfully deleted"
+    // function destroy(string | int $id){
+    //     $this->service->delete($id);
+    //     return ApiResponse::deleted(
+    //         "Academic session successfully deleted"
+    //     );
+    // }
+
+    function getCurrentSession(){
+        return ApiResponse::success(
+            $this->service->getCurrentAcademicSession(),
+            "Current academic session successfully retrieved."
         );
     }
 }

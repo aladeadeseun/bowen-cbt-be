@@ -47,7 +47,7 @@ class Helper{
 
 				if (!is_numeric($i)) {
                     if($throwException)
-					    throw new AppException("Invalid id {$i}");
+					    throw new AppException("Invalid param or qiery {$i}");
                     return false;
 				}
 				$output[] = intval($i);
@@ -57,7 +57,7 @@ class Helper{
 
 		if (!is_numeric($id)) {
 			if($throwException)
-                throw new AppException("Invalid id {$id}");
+                throw new AppException("Invalid param or qiery {$id}");
             return false;
 		}
 		return intval($id);

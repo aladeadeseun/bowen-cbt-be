@@ -13,7 +13,6 @@ class Exam extends Model
         'academic_session_id',
         'class_id',
         'subject_id',
-        'title',
         'instructions',
         'duration_minutes',
         'total_marks',
@@ -23,7 +22,8 @@ class Exam extends Model
         'randomize_questions',
         'randomize_options',
         'show_result_to_students',
-        'has_credentials'
+        'has_credentials',
+        'exam_type_id',
     ];
 
     protected $casts = [
@@ -34,6 +34,7 @@ class Exam extends Model
         'randomize_options' => 'boolean',
         'show_result_to_students' => 'boolean',
         'is_active' => 'boolean',
+        'has_credentials' => 'boolean'
     ];
 
     public function academicSession(): BelongsTo
@@ -60,6 +61,18 @@ class Exam extends Model
             'sort_order',
             'mark',
         ])->withTimestamps();
+    }
+
+    public function students(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Student::class,
+            'exam_students',
+            "exam_id",
+            "student_id",
+            "id",
+            "id"
+        )->withTimestamps();
     }
 
     public function credentials(): HasMany

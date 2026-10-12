@@ -40,8 +40,6 @@ return new class extends Migration
 
             $table->boolean('has_credentials')->default(false);
 
-
-
             $table->timestamps();
         });
     }

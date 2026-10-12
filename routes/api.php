@@ -51,14 +51,21 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         'add.perm.to.req', 
         'log.admin.activity'
     ])->group(function(){
+
         Route::apiResource(
             'academic-sessions',
             AcademicSessionController::class
-        );
+        )->only(["store", "index", "update"]);
+        
 
         Route::patch(
             'academic-sessions/{id}/set-current',
             [AcademicSessionController::class, 'setCurrent']
+        );
+
+        Route::get(
+            'academic-sessions/current',
+            [AcademicSessionController::class, 'getCurrentSession']
         );
 
         Route::apiResource(
@@ -222,6 +229,11 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         Route::put(
             'exams/{id}/add-question',
             [ExamController::class, 'addQuestionToExam']
+        );
+
+        Route::get(
+            'exams/{id}/get-one',
+            [ExamController::class, 'getOneExam']
         );
 
         // Route::post(

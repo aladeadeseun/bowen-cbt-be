@@ -26,7 +26,7 @@ class SubjectService extends BaseService
 
     public function getSubjects(Request $request) {
 
-        $this->checkPermission(SubjectEnum::VIEW_SUBJECT->value);
+        //$this->checkPermission(SubjectEnum::VIEW_SUBJECT->value);
 
         $query = $this->model
             ->with($this->defaultRelations)
