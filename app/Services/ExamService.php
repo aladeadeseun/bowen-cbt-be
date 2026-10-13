@@ -9,7 +9,9 @@ use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
 use App\Models\Exam;
 use App\Models\ExamQuestion;
+use App\Models\ExamStudent;
 use App\Models\Question;
+use App\Models\StudentEnrollment;
 use App\Rules\ActiveCurrentSession;
 use App\Utility\Helper;
 use Carbon\Carbon;
@@ -223,21 +225,21 @@ class ExamService extends BaseService
         return Exam::with(['questions:id,question,is_active'])->select("id")->findOrFail($exam->id);
     }
 
-    public function addStudent(Request $request, string | int $examId): Exam {
+    public function addStudent(Request $request, string | int $id) {
 
         $this->checkPermission(ExamEnum::ADD_STUDENT->value);
 
-        $exam = $this->model->findOrFail($examId);
+        $exam = $this->model->findOrFail($id);
 
         $data = $request->validate([
-            'student_ids' => ['required', 'array', 'min:1'],
+            'student_ids' => [ 'array'],
             'student_ids.*' => [
                     'integer', 
                     'required',
                     Rule::exists('student_enrollments', 'student_id')->where(function ($query) use ($exam) {
                         return $query->where('class_id', $exam->class_id)
                             ->where('academic_session_id', $exam->academic_session_id)
-                            ->where('active', StudentEnrollmentEnum::ACTIVE->value);
+                            ->where('status', StudentEnrollmentEnum::ACTIVE->value);
                     }),
                 ],
         ]);
@@ -257,7 +259,7 @@ class ExamService extends BaseService
          * It handles everything in a single, clean database operation!
          */
 
-        $exam->questions()->sync($data['question_ids']);
+        $exam->students()->sync($data['student_ids']);
 
         /**
          * This line of code adds or updates a specific question relationship on an exam's many-to-many pivot table without deleting any of the existing questions already linked to that exam.
@@ -292,7 +294,7 @@ class ExamService extends BaseService
         //     $this->defaultRelations
         // );
 
-        return $data['question_ids'];
+        return ExamStudent::select("student_id")->where("exam_id", $exam->id)->get();
     }
 
     public function getOneExam(string | int $id): Exam{
@@ -302,6 +304,7 @@ class ExamService extends BaseService
             ->findOrFail($id);
     }
 
+    //This are question already added to this exam
     function getQuestionAddedToExam(Request $request, string | int $id){
         $this->checkPermission(ExamEnum::ADD_QUESTION->value);
 
@@ -310,6 +313,7 @@ class ExamService extends BaseService
         return Exam::with(['questions:id,question,is_active'])->select("id")->findOrFail($id);
     }
 
+    //this are question to be added to exam from question bank
     function getExamQuestions(Request $request, string | int $id){
 
         $this->checkPermission(ExamEnum::ADD_QUESTION->value);
@@ -325,5 +329,26 @@ class ExamService extends BaseService
             ->where('class_id', $exam->class_id)
             ->latest()
             ->paginate($this->getPerPage($request));
+    }
+
+    //This are the student eligible to be added to exam
+    function getExamStudents(Request $request, string | int $id){
+
+        $this->checkPermission(ExamEnum::ADD_STUDENT->value);
+
+        Helper::isNumeric($id);
+
+        $exam = Exam::findOrFail($id);
+
+        return [
+            "student_enrollments" => (
+                StudentEnrollment::with(["student:id,first_name,last_name,student_number,photo,middle_name"])
+                    ->select("student_id", "id", 'status')
+                    ->where('class_id', $exam->class_id)
+                    ->where('academic_session_id', $exam->academic_session_id)
+                    ->where('status', StudentEnrollmentEnum::ACTIVE->value)->get()
+            ),
+            "student_added_to_exam" => ExamStudent::select("student_id")->where("exam_id", $exam->id)->get()
+        ];
     }
 }

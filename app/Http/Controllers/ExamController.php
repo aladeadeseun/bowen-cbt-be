@@ -76,4 +76,21 @@ class ExamController extends Controller
             "Exam question retrieved successfully."
         );
     }
+
+    function getExamStudents(Request $request, string | int $id){
+        return ApiResponse::success(
+            $this->service->getExamStudents($request, $id),
+            "Exam student retrieved successfully."
+        );
+    }
+
+    function addStudentToExam(Request $request, string | int $id){
+        return ApiResponse::success(
+            $this->service->addStudent(
+                $request,
+                $id
+            ),
+            "Student added to exam successfully."
+        );
+    }
 }

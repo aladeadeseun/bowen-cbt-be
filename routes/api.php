@@ -226,7 +226,7 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         )->only(["index", "store", "update"]);
 
         Route::patch(
-            'exams/{id}/add-question',
+            'exams/{id}/questions',
             [ExamController::class, 'addQuestionToExam']
         );
 
@@ -241,8 +241,18 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         );
 
         Route::get(
-            'exams/{id}/exam-questions',
+            'exams/{id}/questions',
             [ExamController::class, 'getExamQuestions']
+        );
+
+        Route::get(
+            'exams/{id}/students',
+            [ExamController::class, 'getExamStudents']
+        );
+
+        Route::patch(
+            'exams/{id}/students',
+            [ExamController::class, 'addStudentToExam']
         );
 
         // Route::post(

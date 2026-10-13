@@ -109,7 +109,7 @@ class StudentEnrollmentService extends BaseService
         $this->checkPermission(StudentEnum::REASSIGN_STUDENT->value);
 
         $validated = $request->validate([
-            'enrollment_ids'           => 'required|numeric|array',
+            'enrollment_ids'           => 'required|integer|array',
             'enrollment_ids.*'         => 'exists:student_enrollments,id',
             'academic_session_id'   => 'nullable|exists:academic_sessions,id',
             'class_id'              => 'nullable|exists:classes,id',

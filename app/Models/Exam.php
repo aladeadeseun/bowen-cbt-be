@@ -82,7 +82,7 @@ class Exam extends Model
             "student_id",
             "id",
             "id"
-        )->withTimestamps();
+        );
     }
 
     public function credentials(): HasMany
