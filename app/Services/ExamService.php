@@ -7,6 +7,7 @@ use App\Enums\ModuleEnum;
 use App\Enums\Permissions\ExamEnum;
 use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
+use App\Exception\ValidationBagsException;
 use App\Models\Exam;
 use App\Models\ExamQuestion;
 use App\Models\ExamStudent;
@@ -68,6 +69,7 @@ class ExamService extends BaseService
             'starts_at'                 => [ 'required', 'date' ],
             'ends_at'                   => [ 'required', 'date', 'after:starts_at' ],
             'randomize_options'         => [ 'required', 'boolean' ],
+            'randomize_questions'       => [ 'required', 'boolean' ],
             'show_result_to_students'   => [ 'required', 'boolean' ],
             'status'                    => [ 'sometimes', new Enum(ExamStatusEnum::class) ],
         ]);
@@ -141,17 +143,36 @@ class ExamService extends BaseService
             'class_id', $data['class_id']
         )->where(
             'exam_type_id', $data['exam_type_id']
-        )->ignore($id);
+        )->where("id", "<>",$id)->limit(1)->first();
 
         if($exists){
             throw new AppException("Exam with selected data already exists.");
         }
 
-        $exam = $this->model->findOrFail($id);
+        $exam = $this->model->withCount(['students', 'questions'])->findOrFail($id);
+
+        $errors = [];
+
+        // Use ->questions_count (property) instead of ->questionsCount() (method)
+        if ($exam->questions_count > 0 && $exam->subject_id !== $data['subject_id']) {
+            $errors['subject_id'] = ["Subject cannot be updated after questions have been added to the exam."]; 
+        }
+
+        // Use ->questions_count (property) instead of ->questionsCount() (method)
+        if ($exam->students_count > 0 && $exam->class_id !== $data['class_id']) {
+            $errors['class_id'] = ["Class cannot be updated after students have been added to the exam."]; 
+        }
+
+        if(count($errors) > 0){
+            throw new ValidationBagsException("Exam update error.", $errors);
+        }
 
         $exam->update($data);
 
-        return $exam->fresh();
+        return $this->model->newQuery()
+            ->with($this->defaultRelations)
+            ->withCount(["questions", "students"])
+            ->find($exam->id);
     }
 
     public function addQuestion(Request $request, string | int $examId): Exam {
