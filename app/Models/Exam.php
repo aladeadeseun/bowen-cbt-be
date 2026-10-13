@@ -29,7 +29,7 @@ class Exam extends Model
     protected $casts = [
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
-        'total_marks' => 'decimal:2',
+        'total_marks' => 'integer',
         'randomize_questions' => 'boolean',
         'randomize_options' => 'boolean',
         'show_result_to_students' => 'boolean',
@@ -54,13 +54,23 @@ class Exam extends Model
 
     public function questions(): BelongsToMany
     {
+        // return $this->belongsToMany(
+        //     Question::class,
+        //     'exam_questions',
+        //     'exam_id',
+        //     'question_id',
+        //     'id',
+        //     'id'
+        // )->where('questions.is_active', true); // Qualified table name
+
         return $this->belongsToMany(
             Question::class,
-            'exam_questions'
-        )->withPivot([
-            'sort_order',
-            'mark',
-        ])->withTimestamps();
+            'exam_questions',
+            'exam_id',
+            'question_id',
+            'id',
+            'id'
+        )->orderByPivot('created_at', 'desc'); // Qualified table name
     }
 
     public function students(): BelongsToMany

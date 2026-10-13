@@ -8,6 +8,8 @@ use App\Enums\Permissions\ExamEnum;
 use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
 use App\Models\Exam;
+use App\Models\ExamQuestion;
+use App\Models\Question;
 use App\Rules\ActiveCurrentSession;
 use App\Utility\Helper;
 use Carbon\Carbon;
@@ -160,7 +162,6 @@ class ExamService extends BaseService
             'question_ids' => ['required', 'array', 'min:1'],
             'question_ids.*' => [
                     'integer', 
-                    'required',
                     Rule::exists('questions', 'id')->where(function ($query) use ($exam) {
                         return $query->where('class_id', $exam->class_id)
                             ->where('subject_id', $exam->subject_id);
@@ -218,7 +219,8 @@ class ExamService extends BaseService
         //     $this->defaultRelations
         // );
 
-        return $data['question_ids'];
+        //return $data['question_ids'];
+        return Exam::with(['questions:id,question,is_active'])->select("id")->findOrFail($exam->id);
     }
 
     public function addStudent(Request $request, string | int $examId): Exam {
@@ -298,5 +300,30 @@ class ExamService extends BaseService
             ->with($this->defaultRelations)
             ->withCount(["questions", "students"])
             ->findOrFail($id);
+    }
+
+    function getQuestionAddedToExam(Request $request, string | int $id){
+        $this->checkPermission(ExamEnum::ADD_QUESTION->value);
+
+        Helper::isNumeric($id);
+
+        return Exam::with(['questions:id,question,is_active'])->select("id")->findOrFail($id);
+    }
+
+    function getExamQuestions(Request $request, string | int $id){
+
+        $this->checkPermission(ExamEnum::ADD_QUESTION->value);
+
+        Helper::isNumeric($id);
+
+        $exam = Exam::findOrFail($id);
+
+        //$query->latest()->paginate($this->getPerPage($request));
+
+        return Question::select("id", "question", 'is_active')
+            ->where('subject_id', $exam->subject_id)
+            ->where('class_id', $exam->class_id)
+            ->latest()
+            ->paginate($this->getPerPage($request));
     }
 }

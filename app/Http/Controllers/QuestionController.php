@@ -47,9 +47,9 @@ class QuestionController extends Controller
         );
     }
 
-    public function getDateFilter(){
+    public function getDateFilter(int | string $class_id, int | string $subject_id){
         return ApiResponse::success(
-            $this->service->getDateFilter(),
+            $this->service->getDateFilter(class_id:$class_id, subject_id:$subject_id),
             "Date filter retrieved successfully."
         );
     }

@@ -12,7 +12,6 @@ use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherSubjectAssignmentController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ExamCredentialController;
-use App\Http\Controllers\ExamQuestionController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
@@ -201,7 +200,7 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
 
         //getDateFilter
         Route::get(
-            'questions/date-filters',
+            'questions/date-filters/{class_id}/{subject_id}',
             [QuestionController::class, "getDateFilter"]
         );
 
@@ -226,7 +225,7 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             ExamController::class
         )->only(["index", "store", "update"]);
 
-        Route::put(
+        Route::patch(
             'exams/{id}/add-question',
             [ExamController::class, 'addQuestionToExam']
         );
@@ -234,6 +233,16 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         Route::get(
             'exams/{id}/get-one',
             [ExamController::class, 'getOneExam']
+        );
+
+        Route::get(
+            'exams/{id}/question-added-to-exam',
+            [ExamController::class, 'getQuestionAddedToExam']
+        );
+
+        Route::get(
+            'exams/{id}/exam-questions',
+            [ExamController::class, 'getExamQuestions']
         );
 
         // Route::post(
@@ -245,11 +254,6 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         //     'exams/{id}/cancel',
         //     [ExamController::class, 'cancel']
         // );
-
-        Route::apiResource(
-            'exam-questions',
-            ExamQuestionController::class
-        )->only(["index", "update"]);
 
         Route::get(
             'exam-credentials',

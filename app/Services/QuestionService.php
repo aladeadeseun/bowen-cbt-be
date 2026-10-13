@@ -135,9 +135,6 @@ class QuestionService extends BaseService
         $query = $this->model->with($this->defaultRelations)
                 ->where("subject_id", $subjectId)
                 ->where("class_id", $classId);
-        
-
-        
 
         if($request->filled('date_filter')){
             $query->where("date_filter", $request->input('date_filter'));
@@ -146,8 +143,16 @@ class QuestionService extends BaseService
         return $query->latest()->paginate($this->getPerPage($request));
     }
 
-    function getDateFilter(){
-        return $this->model->distinct("date_filter")->select('date_filter')->get();
+    function getDateFilter(int | string $class_id, int | string $subject_id){
+        
+        Helper::isNumeric($class_id);
+        Helper::isNumeric($subject_id);
+
+        return $this->model->distinct("date_filter")
+                ->select('date_filter')
+                ->where("class_id", $class_id)
+                ->where('subject_id', $subject_id)
+                ->get();
     }
 
     public function createQuestion(Request $request): void {
