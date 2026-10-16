@@ -93,4 +93,34 @@ class ExamController extends Controller
             "Student added to exam successfully."
         );
     }
+
+    function getStudentExamResult(Request $request, string | int $id){
+        return ApiResponse::success(
+            $this->service->getStudentExamResult(
+                $request,
+                $id
+            ),
+            "Exam result is successfully retrieved."
+        );
+    }
+
+    function getStudentForRePermit(Request $request, string | int $id){
+        return ApiResponse::success(
+            $this->service->getStudentForRePermit(
+                $request,
+                $id
+            ),
+            "Exam student is successfully retrieved."
+        );
+    }
+
+    function rePermitStudent(Request $request, string | int $exam_attempt_id){
+        
+        $this->service->rePermitStudent($request, $exam_attempt_id);
+
+        return ApiResponse::success(
+            null,
+            "Student successfully repermitted."
+        );
+    }
 }

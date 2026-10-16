@@ -8,9 +8,11 @@ enum ExamEnum: string
 {
 	use EnumHelpers;
 
-    case VIEW_EXAM = 'view exam';
-    case CREATE_EXAM = 'create exam';
-    case EDIT_EXAM = 'edit exam';
-    case ADD_QUESTION = "add question";
-    case ADD_STUDENT = "add student";
+    case VIEW_EXAM      = 'view exam';
+    case CREATE_EXAM    = 'create exam';
+    case EDIT_EXAM      = 'edit exam';
+    case ADD_QUESTION   = "add question";
+    case ADD_STUDENT    = "add student";
+    case VIEW_RESULT    = 'view result';
+    case RE_PERMIT      = 're-permit students';
 }

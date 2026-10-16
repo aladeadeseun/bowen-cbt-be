@@ -259,6 +259,23 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             [ExamController::class, 'addStudentToExam']
         );
 
+        Route::get(
+            'exams/{id}/results',
+            [ExamController::class, 'getStudentExamResult']
+        );
+
+        Route::get(
+            'exams/{id}/re-permits',
+            [ExamController::class, 'getStudentForRePermit']
+        );
+
+        Route::post(
+            'exams/attempt/{exam_attempt_id}/re-permits',
+            [ExamController::class, 'rePermitStudent']
+        );
+
+        //
+
         // Route::post(
         //     'exams/{id}/publish',
         //     [ExamController::class, 'publish']

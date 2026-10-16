@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ExamAttemptEnum;
 use App\Enums\ExamStatusEnum;
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\ExamEnum;
@@ -9,6 +10,7 @@ use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
 use App\Exception\ValidationBagsException;
 use App\Models\Exam;
+use App\Models\ExamAttempt;
 use App\Models\ExamQuestion;
 use App\Models\ExamStudent;
 use App\Models\Question;
@@ -371,5 +373,73 @@ class ExamService extends BaseService
             ),
             "student_added_to_exam" => ExamStudent::select("student_id")->where("exam_id", $exam->id)->get()
         ];
+    }
+
+    function getStudentExamResult(Request $request, string | int $exam_id){
+        
+        $this->checkPermission(ExamEnum::VIEW_RESULT->value);
+
+        $exam = Exam::select("id")->findorFail($exam_id);
+
+        return ExamAttempt::with([
+            "exam:id,total_marks", 
+            "student:id,first_name,last_name,middle_name,student_number"
+        ])
+            ->select(
+                "exam_id", 
+                "student_id", 
+                "started_at", 
+                "submitted_at", 
+                "score", 
+                "percentage",
+                "id"
+            )
+            ->where("exam_id", $exam->id)
+            ->where("status", ExamAttemptEnum::SUBMITTED->value)
+            ->where("status", ExamAttemptEnum::RE_PERMITTED->value)
+            ->get();
+    }
+
+    function getStudentForRePermit(Request $request, string | int $exam_id){
+        $this->checkPermission(ExamEnum::RE_PERMIT->value);
+
+        $exam = Exam::select("id")->findorFail($exam_id);
+
+        return ExamAttempt::with([
+            "exam:id", 
+            "student:id,first_name,last_name,middle_name,student_number"
+        ])
+            ->select(
+                "exam_id", 
+                "student_id", 
+                "started_at", 
+                "submitted_at", 
+                "id"
+            )
+            ->where("exam_id", $exam->id)
+            ->where("status", "<>", ExamAttemptEnum::CANCELLED->value)
+            ->get();
+    }
+
+    function rePermitStudent(Request $request, int | string $attemtId){
+
+        $this->checkPermission(ExamEnum::RE_PERMIT->value);
+
+        $examAttempt = ExamAttempt::with(["exam:id,starts_at,ends_at"])
+                        ->select("id", 'exam_id', 'status', 'time_remaining_seconds')
+                        ->findOrFail($attemtId);
+    
+        $validated = $request->validate([
+            'duration_minutes' => ['nullable', 'integer', 'between:1,600' ]
+        ]);
+        ExamAttempt::isOngoing($examAttempt->exam->starts_at, $examAttempt->exam->ends_at, true);
+
+        $update = ["status" => ExamAttemptEnum::RE_PERMITTED->value];
+
+        if($validated['duration_minutes']){ 
+            $update['duration_minutes'] = $examAttempt->duration_minutes + ($validated['duration_minutes'] * 60);
+        }
+
+        $examAttempt->update($update);
     }
 }

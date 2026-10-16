@@ -9,7 +9,6 @@ use App\Exception\AppException;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamAttemptAnswer;
-use App\Models\Question;
 use App\Models\QuestionOption;
 use App\Models\StudentEnrollment;
 use App\Utility\Helper;
@@ -42,17 +41,6 @@ class ExamAttemptService extends BaseService
             'academicSession:id,name'
             //'shuffledQuestions:id,question'
         ];
-    }
-
-    private function timeRemaining(string | Carbon $startedAt, int | string $durationMinutes){
-        if(is_string($startedAt))
-            $startedAt = Carbon::parse($startedAt);
-
-        // Calculate when the exam is supposed to end
-        $expiresAt = $startedAt->copy()->addSeconds($durationMinutes);
-
-        // Get the remaining seconds from right now
-        return intval(now()->diffInSeconds($expiresAt, false));
     }
 
     private function shuffleIfNeccessary(Exam $exam){
@@ -93,14 +81,6 @@ class ExamAttemptService extends BaseService
         ];
     }
 
-    private function isOngoing(\Carbon\CarbonInterface $start, \Carbon\CarbonInterface $end): bool
-    {
-        $now = now();
-        
-        // Check if current time falls strictly between start and end time
-        return $now->between($start, $end);
-    }
-
     /**
      * 2. Create the Redis session when the student starts the exam
      * The flow should be:
@@ -132,18 +112,14 @@ class ExamAttemptService extends BaseService
             ) {
                 $exam = Exam::findOrFail($examId);
 
-                if (!$this->isOngoing($exam->starts_at, $exam->ends_at)) {
-                    throw new AppException(
-                        'This exam is not available.'
-                    );
-                }
+                ExamAttempt::isOngoing($exam->starts_at, $exam->ends_at, false);
 
                 $studentId = $student->id;
 
                 $existing = $this->model
                     ->where('exam_id', $examId)
                     ->where('student_id', $studentId)
-                    ->first();
+                    ->latest()->first();
 
                 if ($existing) {
 
@@ -166,29 +142,27 @@ class ExamAttemptService extends BaseService
                         );
                     }
 
-                    $timeRemainingInSecs = $this->timeRemaining(
-                        $existing->started_at, 
-                        $existing->time_remaining_seconds
-                    );
-
-                    $previousSession = $this->cacheService->getSession($existing->id);
-
-                    $questionIds = $previousSession['question_ids'];
-
-                    $this->defaultRelations = [
-                        ...$this->defaultRelations,
-                        'examQuestions' => function ($query) use ($questionIds) {
-                            $query->select("id", "question")
-                            ->whereIn("id", $questionIds); // Dynamically applies the limit per exam
-                        },
-                        'examQuestions.options:id,option_text,question_id' 
-                    ];
-
-                    //return ;
-
-                    extract($this->shuffleIfNeccessary($exam->fresh($this->defaultRelations)));
-
                     if($existing->status === ExamAttemptEnum::IN_PROGRESS->value){
+
+                        $timeRemainingInSecs = ExamAttempt::timeRemaining(
+                            $existing->started_at, 
+                            $existing->time_remaining_seconds
+                        );
+
+                        $previousSession = $this->cacheService->getSession($existing->id);
+
+                        $questionIds = $previousSession['question_ids'];
+
+                        $this->defaultRelations = [
+                            ...$this->defaultRelations,
+                            'examQuestions' => function ($query) use ($questionIds) {
+                                $query->select("id", "question")
+                                ->whereIn("id", $questionIds); // Dynamically applies the limit per exam
+                            },
+                            'examQuestions.options:id,option_text,question_id' 
+                        ];
+                        //return ;
+                        extract($this->shuffleIfNeccessary($exam->fresh($this->defaultRelations)));
                         return [
                             "attempt"                   => $existing,
                             "exam"                      => $examToArray,
@@ -197,6 +171,12 @@ class ExamAttemptService extends BaseService
                             'time_remaining_seconds'    => max(0, $timeRemainingInSecs),
                         ];
                     }
+
+                    if($existing->status !== ExamAttemptEnum::RE_PERMITTED->value){
+                        throw new AppException("You are not permitted to re-take exam");
+                    }
+
+                    $existing->update(["status" => ExamAttemptEnum::CANCELLED-> value]);
                 }
 
                 //check if student is eligible to take exam
@@ -247,24 +227,13 @@ class ExamAttemptService extends BaseService
                     "exam"                      => $examToArray,
                     "cbt_session"               => [],
                     "student"                   => $student,
-                    'time_remaining_seconds'    => $this->timeRemaining(
-                        $existing->started_at,
-                        $existing->time_remaining_seconds
+                    'time_remaining_seconds'    => ExamAttempt::timeRemaining(
+                        $attempt->started_at,
+                        $attempt->time_remaining_seconds
                     )
                 ];
             }
         );
-    }
-
-    protected function calculateScore(ExamAttempt $attempt): float {
-        $score = 0;
-
-        foreach ($attempt->answers as $answer) {
-            if ($answer->is_correct) {
-                $score += $answer->mark_awarded;
-            }
-        }
-        return $score;
     }
 
     public function rePermit(int | string $attemptId): ExamAttempt {
@@ -336,7 +305,7 @@ class ExamAttemptService extends BaseService
 
             $exam = Exam::select("duration_minutes", 'total_marks')->findOrFail($attempt->exam_id);
 
-            $timeRemainingInSecs = $this->timeRemaining($attempt->started_at, ($exam->duration_minutes * 60));
+            $timeRemainingInSecs = ExamAttempt::timeRemaining($attempt->started_at, ($exam->duration_minutes * 60));
 
             ExamAttemptAnswer::create([
                 "exam_attempt_id"=>$attempt->id, 
@@ -375,7 +344,7 @@ class ExamAttemptService extends BaseService
                 'last_activity_at' => now(),
                 'status' => ExamAttemptEnum::SUBMITTED->value,
                 'score' => $score,
-                'percentage' => round(($score > 0 ? (($score / $totalMarks) * 100) : 0), 2),
+                'percentage' => ($score > 0 ? (($score / $totalMarks) * 100) : 0),
             ]);
         });
     }

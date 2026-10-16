@@ -8,7 +8,7 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 enum ExamAttemptEnum: string
 {
     use EnumHelpers;
-    
+
     //['not_started','in_progress','paused','submitted','expired','terminated','re_permitted',]
     case NOT_STARTED    = "not_started";
     case IN_PROGRESS    = "in_progress";
@@ -17,4 +17,5 @@ enum ExamAttemptEnum: string
     case EXPIRED        = "expired";
     case TERMINATED     = "terminated";
     case RE_PERMITTED   = "re_permitted";
+    case CANCELLED      = "cancelled";
 }
