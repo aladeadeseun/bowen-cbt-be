@@ -3,16 +3,18 @@
 namespace App\Models;
 
 use App\Enums\StudentEnrollmentEnum;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Spatie\MediaLibrary\HasMedia;
-use Spatie\MediaLibrary\InteractsWithMedia;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 
-class Student extends Model
+#[Hidden(['password'])]
+class Student extends Authenticatable
 {
-    use SoftDeletes;
+    use SoftDeletes, HasApiTokens, Notifiable;
     
     protected $fillable = [
         'student_number',

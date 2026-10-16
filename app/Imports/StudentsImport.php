@@ -7,6 +7,7 @@ use App\Models\StudentEnrollment;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Hash;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithValidation;
 
@@ -56,6 +57,7 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
                     'status'                => 'active',
                     'enrolled_at'           => now(),
                     'academic_session_id'   => $this->sessionId,
+                    'password'              => Hash::make("123456")
                 ]
             );
 

@@ -30,15 +30,10 @@ return new class extends Migration
 
             $table->unsignedInteger('time_remaining_seconds')->nullable();
 
-            $table->enum('status', [
-                'not_started',
-                'in_progress',
-                'paused',
-                'submitted',
-                'expired',
-                'terminated',
-                're_permitted',
-            ])->default('not_started');
+            /**
+             * ['not_started','in_progress','paused','submitted','expired','terminated','re_permitted',]
+             */
+            $table->string('status', 50)->default('not_started');
 
             $table->decimal('score', 10, 2)->nullable();
 

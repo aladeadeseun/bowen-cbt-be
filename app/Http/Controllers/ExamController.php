@@ -42,7 +42,7 @@ class ExamController extends Controller
     
         return ApiResponse::success(
             $this->service->updateExam($request, $id),
-            'Exam successfully updated successfully.'
+            'Exam successfully updated.'
         );
     }
 

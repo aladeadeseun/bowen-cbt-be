@@ -19,6 +19,7 @@ use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\ServeUploadedFileController;
+use App\Http\Controllers\StudentAuthController;
 
 // Route::get('/user', function (Request $request) {
 //     return $request->user();
@@ -31,6 +32,9 @@ Route::get("/", function(Request $request){
 //Route::prefix('admin')
 
 Route::post("login", [AuthController::class, "login"]);
+
+//I need to use student/login because of conflict with admin routes, do not change
+Route::post("student/login", [StudentAuthController::class, "login"]);
 
 Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
 
@@ -340,13 +344,22 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         //End Teacher Route
     });//end middleware
     //Admin Staff API
+});
 
-    Route::prefix('students')->group(function(){
-        //Route::get("exam/me");
-        //Route::get("exam/start");
-        //Route::get("exam/questions");
-        //Route::get("exam/attempt");
-        //Route::get("exam/attempt/{}");
-    });
+//login
+Route::middleware(['auth:student'])->group(function () {
+    Route::get(uri:"/student/logout", action:[StudentAuthController::class, "logout"]);
+    Route::get('/student/dashboard', [StudentAuthController::class, 'dashboard']); // Student viewing available exams
+    Route::get('/student/exam/{exam_id}', [ExamAttemptController::class, "start"]);
+    Route::put(
+        "student/exam-attempts/{attempt_id}/answers/{question_id}", 
+        [ExamAttemptController::class, 'saveExamQuestionOption']
+    );
 
+    //submit
+    Route::post(
+        'student/exam-attempts/{exam_attempt_id}/submit-exam',
+        [ExamAttemptController::class, "submit"]
+    );
+    //Route::post('/student/exams/{exam}/submit', [StudentExamController::class, 'submit']);
 });

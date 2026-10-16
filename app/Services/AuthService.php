@@ -46,7 +46,7 @@ class AuthService extends BaseService{
         $password = $request->input("password");
         $phone = $request->input('phone');
 
-        $device = "cbt-app";
+        $device = "staff-token";
 
         if(!$password || !$phone) throw new AppException("The supplied credentials are invalid.");
 

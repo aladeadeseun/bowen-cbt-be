@@ -13,34 +13,14 @@ class ExamAttemptController extends Controller
         protected ExamAttemptService $service
     ) {}
 
-    public function start(Request $request)
+    public function start(Request $request, string | int $exam_id)
     {
-        $data = $request->validate([
-            'exam_id' => [
-                'required',
-                'exists:exams,id',
-            ],
-            'student_id' => [
-                'required',
-                'exists:students,id',
-            ],
-            'exam_credential_id' => [
-                'nullable',
-                'exists:exam_credentials,id',
-            ],
-        ]);
-
         /*
          * In the real exam API, student_id should NOT be
          * trusted from React. It should come from the
          * authenticated exam session/credential.
          */
-        $attempt = $this->service->startExam(
-            $data['exam_id'],
-            $data['student_id'],
-            $data['exam_credential_id'] ?? null,
-            $request->ip()
-        );
+        $attempt = $this->service->startExam($request, $exam_id, null, $request->ip());
 
         return ApiResponse::success(
             $attempt,
@@ -48,17 +28,10 @@ class ExamAttemptController extends Controller
         );
     }
 
-    public function submit(
-        Request $request,
-        int $id
-    ) {
-        return ApiResponse::success(
-            $this->service->submitExam(
-                $id,
-                $request->ip()
-            ),
-            'Exam submitted successfully.'
-        );
+    public function submit(Request $request, string | int $exam_attempt_id) {
+        $this->service->submit($request, $exam_attempt_id, $request->ip());
+
+        return ApiResponse::success(null, 'Exam submitted successfully.');
     }
 
     public function rePermit(int $id)
@@ -73,6 +46,16 @@ class ExamAttemptController extends Controller
     {
         return ApiResponse::success(
             $this->service->find($id)
+        );
+    }
+
+    function saveExamQuestionOption(Request $request, string | int $attempt_id, int | string $question_id){
+        //saveExamQuestionOption(Request $request, )
+        $this->service->saveExamQuestionOption($request, $attempt_id, $question_id);
+
+        return ApiResponse::success(
+            null,
+            "Question answer successfully saved."
         );
     }
 }

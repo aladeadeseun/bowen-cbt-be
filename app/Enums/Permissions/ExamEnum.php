@@ -10,7 +10,7 @@ enum ExamEnum: string
 
     case VIEW_EXAM = 'view exam';
     case CREATE_EXAM = 'create exam';
-    case EDIT_EXAM = 'edit Exam';
+    case EDIT_EXAM = 'edit exam';
     case ADD_QUESTION = "add question";
     case ADD_STUDENT = "add student";
 }

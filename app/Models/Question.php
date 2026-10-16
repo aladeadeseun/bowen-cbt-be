@@ -46,6 +46,10 @@ class Question extends Model
         return $this->hasMany(QuestionOption::class);
     }
 
+    function shuffleOptions(): HasMany{
+        return $this->hasMany(QuestionOption::class)->inRandomOrder();
+    }
+
     public function exams(): BelongsToMany
     {
         return $this->belongsToMany(

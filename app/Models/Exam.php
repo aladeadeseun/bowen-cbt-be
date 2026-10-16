@@ -54,15 +54,6 @@ class Exam extends Model
 
     public function questions(): BelongsToMany
     {
-        // return $this->belongsToMany(
-        //     Question::class,
-        //     'exam_questions',
-        //     'exam_id',
-        //     'question_id',
-        //     'id',
-        //     'id'
-        // )->where('questions.is_active', true); // Qualified table name
-
         return $this->belongsToMany(
             Question::class,
             'exam_questions',
@@ -71,6 +62,17 @@ class Exam extends Model
             'id',
             'id'
         )->orderByPivot('created_at', 'desc'); // Qualified table name
+    }
+
+    function examQuestions(): BelongsToMany{
+        return $this->belongsToMany(
+            Question::class,
+            'exam_questions',
+            'exam_id',
+            'question_id',
+            'id',
+            'id'
+        );
     }
 
     public function students(): BelongsToMany
