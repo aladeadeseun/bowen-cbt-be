@@ -436,7 +436,7 @@ class ExamService extends BaseService
 
         $update = ["status" => ExamAttemptEnum::RE_PERMITTED->value];
 
-        if($validated['duration_minutes']){ 
+        if($validated['duration_minutes'] && $examAttempt->status === ExamAttemptEnum::IN_PROGRESS->value){ 
             $update['duration_minutes'] = $examAttempt->duration_minutes + ($validated['duration_minutes'] * 60);
         }
 
