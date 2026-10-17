@@ -8,6 +8,7 @@ use App\Exception\ImportException;
 use App\Exports\StudentsTemplateExport;
 use App\Imports\StudentsImport;
 use App\Models\Student;
+use App\Rules\ActiveCurrentSession;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -86,7 +87,11 @@ class StudentService extends BaseService
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:300'],
             'class_id' => ["required", 'integer', 'exists:classes,id'],
-            'academic_session_id' => ["required", 'integer', 'exists:academic_sessions,id'],
+            'academic_session_id' => [ 
+                'required', 
+                'exists:academic_sessions,id', 
+                new ActiveCurrentSession
+            ],
         ]);
 
         return DB::transaction(function() use ($data){
@@ -158,7 +163,11 @@ class StudentService extends BaseService
 
         $request->validate([
             'file'                => ['required', 'file', 'mimes:xlsx,csv,xls'],
-            'academic_session_id' => ['required', 'exists:academic_sessions,id'],
+            'academic_session_id' => [ 
+                'required', 
+                'exists:academic_sessions,id', 
+                new ActiveCurrentSession
+            ],
             'class_id'            => ['required', 'exists:classes,id'],
         ]);
 

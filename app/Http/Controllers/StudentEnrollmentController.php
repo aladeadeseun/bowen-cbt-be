@@ -13,28 +13,26 @@ class StudentEnrollmentController extends Controller
         protected StudentEnrollmentService $service
     ) {}
 
-    public function promote(Request $request, string | int $id)
-    {
-        return ApiResponse::success(
-            $this->service->promoteStudent(currentEnrollmentId:$id, request:$request),
-            'Student promoted successfully.'
-        );
-    }
-
     function reAssignStudent(Request $request){
 
-        $this->service->reassignStudents($request);
-
         return ApiResponse::success(
-            null,
+            $this->service->reassignStudents($request),
             'Students successfully reassigned to the new class/session.',
             200
         );
     }
 
+    function getStudentForReAssignment(Request $request, int | string $class_id){
+        return ApiResponse::success(
+            $this->service->getStudentForReAssignment($request, $class_id),
+            "Student re-assignment successfully."
+        );
+    }
+
     function getStudentEnrollment(Request $request){
         return ApiResponse::paginated(
-            $this->service->getEnrollments($request)
+            $this->service->getEnrollments($request),
+            "Student re-assignment successfully."
         );
     }
 

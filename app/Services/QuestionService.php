@@ -18,7 +18,8 @@ use Illuminate\Http\Request;
 class QuestionService extends BaseService
 {
     public function __construct(
-        protected Question $question
+        protected Question $question,
+        protected QuestionContentHasher $questionContentHasher
     ) {
         
         parent::__construct(
@@ -36,19 +37,14 @@ class QuestionService extends BaseService
     }
 
     private function generateQuestionHash(
-        string $questionText, 
+        string|array|null $content, 
         string | int $subjectId,
         string | int $classId,
         string | int | null $id=null,
     ): string {
-        // 1. Strip HTML tags, convert to lowercase, and normalize whitespace
-        $normalized = strtolower(trim(strip_tags($questionText)));
-        
-        // Optional: Remove punctuation if you want to catch identical questions with minor typos/punctuation differences
-        $normalized = preg_replace('/[^\p{L}\p{N}\s]/u', '', $normalized);
 
         // 2. Generate a SHA-256 hash
-        $hash = hash('sha256', $normalized);
+        $hash = hash('sha256', $this->questionContentHasher->hash($content));
 
         $query = Question::select('id')
             ->where("class_id", $classId)
@@ -78,24 +74,44 @@ class QuestionService extends BaseService
                 'required',
                 'exists:classes,id',
             ],
-            'question' => [
-                'required',
-                'string',
-                'min:3',
-            ],
+            // 'question' => [
+            //     'required',
+            //     'string',
+            //     'min:3',
+            // ],
+
+            //question validation
+            'question' => ['required', 'array'],
+            'question.type' => ['required', 'string', 'in:doc'],
+            'question.content' => ['nullable', 'array'],
+
             
             'is_active' => ['boolean'],
 
-            'options' => [
-                'required', 'array',
-            ],
+            // 'options' => [
+            //     'required', 'array',
+            // ],
 
-            'options.*.option_text' => [
-                'required',
-                'string',
-                'max:100',
-                'min:1'
-            ],
+            // 'options.*.option_text' => [
+            //     'required',
+            //     'string',
+            //     'max:100',
+            //     'min:1'
+            // ],
+
+            // SCENARIO A: If 'option_text' is a single rich text block
+            // 'option_text' => ['required', 'array'],
+            // 'option_text.type' => ['required', 'string', 'in:doc'],
+            // 'option_text.content' => ['nullable', 'array'],
+
+            /* 
+            | SCENARIO B: Uncomment below instead if 'option_text' is an array 
+            | of multiple choice options (e.g., [Option A, Option B, Option C])
+            */
+
+            'option_text' => ['required', 'array', 'min:2'],
+            'option_text.*.type' => ['required', 'string', 'in:doc'],
+            'option_text.*.content' => ['nullable', 'array'],
 
             'options.*.is_correct' => [
                 'boolean',
@@ -105,6 +121,9 @@ class QuestionService extends BaseService
             //     'integer',
             // ],
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048', // Validation for diagram image
+        ], [
+            'question.type.in' => 'The question format is invalid. It must be a rich-text document.',
+            'option_text.type.in' => 'The option text format is invalid. It must be a rich-text document.',
         ]);
     }
 

@@ -123,4 +123,9 @@ class ExamController extends Controller
             "Student successfully repermitted."
         );
     }
+
+    function downloadExamResult(Request $request, int | string $exam_id, string $which){
+        //downloadResult
+        return $this->service->downloadResult($request, $exam_id, $which);
+    }
 }

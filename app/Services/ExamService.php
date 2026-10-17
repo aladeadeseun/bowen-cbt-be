@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Maatwebsite\Excel\Facades\Excel;
 use App\Enums\ExamAttemptEnum;
 use App\Enums\ExamStatusEnum;
 use App\Enums\ModuleEnum;
@@ -9,18 +10,18 @@ use App\Enums\Permissions\ExamEnum;
 use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
 use App\Exception\ValidationBagsException;
+use App\Exports\ExamResultExport;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
-use App\Models\ExamQuestion;
 use App\Models\ExamStudent;
 use App\Models\Question;
 use App\Models\StudentEnrollment;
 use App\Rules\ActiveCurrentSession;
 use App\Utility\Helper;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class ExamService extends BaseService
 {
@@ -75,6 +76,29 @@ class ExamService extends BaseService
             'show_result_to_students'   => [ 'required', 'boolean' ],
             'status'                    => [ 'sometimes', new Enum(ExamStatusEnum::class) ],
         ]);
+    }
+
+    private function getExamResultHelper(string | int $exam_id){
+        
+        return ExamAttempt::with([
+            "exam:id,total_marks", 
+            "student:id,first_name,last_name,middle_name,student_number,gender"
+        ])
+            ->select(
+                "exam_id", 
+                "student_id", 
+                "started_at", 
+                "submitted_at", 
+                "score", 
+                "percentage",
+                "id"
+            )
+            ->where("exam_id", $exam_id)
+            ->where(
+                fn($q) => $q->where("status", ExamAttemptEnum::SUBMITTED->value)
+                            ->orWhere("status", ExamAttemptEnum::RE_PERMITTED->value)
+            )
+            ->get();
     }
 
     public function paginateExams(Request $request) {
@@ -381,23 +405,7 @@ class ExamService extends BaseService
 
         $exam = Exam::select("id")->findorFail($exam_id);
 
-        return ExamAttempt::with([
-            "exam:id,total_marks", 
-            "student:id,first_name,last_name,middle_name,student_number"
-        ])
-            ->select(
-                "exam_id", 
-                "student_id", 
-                "started_at", 
-                "submitted_at", 
-                "score", 
-                "percentage",
-                "id"
-            )
-            ->where("exam_id", $exam->id)
-            ->where("status", ExamAttemptEnum::SUBMITTED->value)
-            ->where("status", ExamAttemptEnum::RE_PERMITTED->value)
-            ->get();
+        return $this->getExamResultHelper($exam->id);
     }
 
     function getStudentForRePermit(Request $request, string | int $exam_id){
@@ -441,5 +449,102 @@ class ExamService extends BaseService
         }
 
         $examAttempt->update($update);
+    }
+
+    function downloadResult(Request $request, int | string $exam_id, string $which){
+
+        $this->checkPermission(ExamEnum::DOWNLOAD_RESULT->value);
+
+        if(!($which === "pdf" || $which === "xlsx")) 
+            throw new AppException("You can only donwload pdf and excel.");
+
+        $exam = Exam::with($this->defaultRelations)->select()->findorFail($exam_id);
+
+        $data = $this->getExamResultHelper($exam_id);
+
+        if($which === "xlsx"){
+            $fileName = "exam-result.xlsx";
+            return Excel::download(new ExamResultExport(data: $data), $fileName);
+        }else{
+            
+            $rows = [];
+
+            $totalStudents = $data->count();
+            $passedCount   = 0;
+            $failedCount   = 0;
+            $highestScore  = 0;
+            $totalScore = 0;
+
+            foreach($data as $d){
+
+                
+                $score = floatval(($d->score ?? 0));
+                $total_marks = floatval($d->exam->total_marks);
+                $percentage = (($score > 0 ? round($score / $total_marks, 2) : 0) * 100);
+
+                $totalScore += $score;
+
+                $student = $d->student;
+
+                $remark = "Failed";
+
+                if($percentage >= 50){
+                    $remark = "Passed";
+                    $passedCount += 1;
+                }else{
+                    $failedCount += 1;
+                }
+
+                if($score > $highestScore){
+                    $highestScore = $score;
+                }
+
+                $rows[] = [
+                    "admission_number"  => $student->student_number,
+                    "name"              => (
+                                            $student->last_name 
+                                            . ($student->middlename ? (" ".$student->middlename) : " ")
+                                            . $student->first_name
+                                        ),
+                    "gender"            => $student->gender,
+                    "score"             => $score,
+                    "percentage"        => $percentage,
+                    "remark"            => $remark,
+                    "started_at"        => $d->started_at?->format('M d, Y @ h:i A'),
+                    "submitted_at"      => $d->submitted_at?->format('M d, Y @ h:i A'),
+                    "status"            => $d->status,
+                    //'total_marks'       => $exam->total_marks,
+                ];
+            }
+            // 2. Compute class metrics for the summary section
+            
+
+            $stats = [
+                'total'     => $totalStudents,
+                'passed'    => $passedCount,
+                'failed'    => $failedCount,
+                'avg_score' => round($totalScore / $totalStudents),
+                'highest'   => $highestScore,
+                'pass_rate' => $totalStudents > 0 ? round(($passedCount / $totalStudents) * 100, 1) : 0,
+            ];
+
+            // 3. Load the blade view and pass data
+            $pdf = Pdf::loadView('pdf.exam-results', [
+                'rows'           => $rows,
+                'stats'         => $stats,
+                'title'         => $exam->academicSession->name." ".$exam->examType->name,
+                'subtitle'      => $exam->class->name." . ".$exam->subject->name,
+                "total_marks"   => $exam->total_marks,
+            ]);
+
+            // Option A: Set paper size and orientation (A4 Portrait or Landscape)
+            $pdf->setPaper('a4', 'portrait');
+
+            // Option B: Download directly
+            return $pdf->download("exam_results_{$exam->id}.pdf");
+
+            // Option C: Stream in browser tab (recommended during testing)
+            // return $pdf->stream("exam_results_{$exam->id}.pdf");
+        }
     }
 }

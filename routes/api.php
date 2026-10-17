@@ -107,6 +107,11 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             //
         );
 
+        Route::get(
+            'students/{class_id}/enrollments/re-assign',
+            [StudentEnrollmentController::class, 'getStudentForReAssignment']
+        );
+
         //changeStatus
         Route::patch(
             'students/enrollments/change-status',
@@ -123,6 +128,13 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             'students/{class_id}/enrollments/promotions',
             [StudentEnrollmentController::class, 'getStudentForPromotion']
         );
+
+        Route::patch(
+            'students/{next_class_id}/enrollments/promotions',
+            [StudentEnrollmentController::class, 'promoteStudents']
+        );
+
+        //getStudentForReAssignment
 
         Route::patch(
             'students/{next_class_id}/enrollments/promotions',
@@ -267,6 +279,12 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         Route::get(
             'exams/{id}/re-permits',
             [ExamController::class, 'getStudentForRePermit']
+        );
+
+        //
+        Route::get(
+            'exams/{id}/download-result/{which}',
+            [ExamController::class, 'downloadExamResult']
         );
 
         Route::post(

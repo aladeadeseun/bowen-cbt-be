@@ -24,6 +24,7 @@ class Question extends Model
     protected $casts = [
         //'default_mark' => 'decimal:2',
         'is_active' => 'boolean',
+        'question' => 'array',
     ];
 
     public function subject(): BelongsTo

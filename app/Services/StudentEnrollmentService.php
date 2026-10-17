@@ -47,80 +47,16 @@ class StudentEnrollmentService extends BaseService
         return $query->latest()->paginate($this->getPerPage($request));
     }
 
-    public function promoteStudent(Request $request, int | string $currentEnrollmentId): StudentEnrollment {
-
-        $data = $request->validate([
-            'academic_session_id' => [
-                'required',
-                'exists:academic_sessions,id',
-            ],
-            'class_id' => [
-                'required',
-                'exists:classes,id',
-            ],
-        ]);
-
-        return DB::transaction(function () use ($data, $currentEnrollmentId) {
-            
-            $current = $this->model
-                ->with('student')
-                ->findOrFail($currentEnrollmentId);
-
-            if ($current->status !== 'active') {
-                throw new AppException(
-                    'Only an active enrollment can be promoted.'
-                );
-            }
-
-            $newClassId     = $data['class_id'];
-            $newSessionId   = $data['academic_session_id'];
-
-            $existing = $this->model
-                ->where('student_id', $current->student_id)
-                ->where(
-                    'academic_session_id',
-                    $newSessionId
-                )
-                ->first();
-
-            if ($existing) {
-                throw new AppException(
-                    'Student already has an enrollment for this academic session.'
-                );
-            }
-
-            $current->update([
-                'status' => 'promoted',
-            ]);
-
-            return $this->model->create([
-                'student_id' => $current->student_id,
-                'academic_session_id' => $newSessionId,
-                'class_id' => $newClassId,
-                'enrolled_at' => now(),
-                'status' => 'active',
-                'promoted_from_enrollment_id' => $current->id,
-            ]);
-        });
-    }
-
     public function reassignStudents(Request $request)
     {
         $this->checkPermission(StudentEnum::REASSIGN_STUDENT->value);
 
         $validated = $request->validate([
-            'enrollment_ids'           => 'required|integer|array',
-            'enrollment_ids.*'         => 'exists:student_enrollments,id',
-            'academic_session_id'   => 'nullable|exists:academic_sessions,id',
-            'class_id'              => 'nullable|exists:classes,id',
+            'enrollment_ids'        => 'required|array',
+            'enrollment_ids.*'      => 'exists:student_enrollments,id',
+            'class_id'              => 'required|integer|exists:classes,id',
         ]);
 
-        // Prepare update payload dynamically based on what was provided
-        $updateData = [];
-
-        if ($request->filled('academic_session_id')) {
-            $updateData['academic_session_id'] = $request->academic_session_id;
-        }
         if ($request->filled('class_id')) {
             $updateData['class_id'] = $request->class_id;
         }
@@ -133,6 +69,11 @@ class StudentEnrollmentService extends BaseService
         StudentEnrollment::whereIn("id", $validated['enrollment_ids'])
             ->whereNull("promoted_from_enrollment_id")
             ->update($updateData);
+        
+        return StudentEnrollment::select("id")
+            ->whereIn("id", $validated['enrollment_ids'])
+            ->where('class_id',$validated['class_id'])
+            ->get();
     }
 
     public function changeStatus(Request $request)
@@ -371,5 +312,26 @@ class StudentEnrollmentService extends BaseService
                     ->get()
             )
         ];
+    }
+
+    function getStudentForReAssignment(Request $request, string | int $class_id){
+
+        $this->checkPermission(StudentEnum::REASSIGN_STUDENT->value);
+
+        $class = SchoolClass::findOrFail($class_id);
+
+        $currentAcademicSession = AcademicSession::getCurrentAcademicSession(false);
+
+        if(!$currentAcademicSession) return [];
+
+        return StudentEnrollment::with([
+                "student:id,first_name,last_name,middle_name,student_number,photo",
+                "academicSession:id,name",
+                "class:id,name"
+            ])
+                ->select("id", "student_id", "class_id", "academic_session_id", "promoted_from_enrollment_id")
+                ->where("class_id", $class->id)
+                ->whereNull("promoted_from_enrollment_id")
+                ->get();
     }
 }
