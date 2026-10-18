@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ModuleEnum;
+use App\Enums\Permissions\EnrollmentStatusEnum;
 use App\Enums\Permissions\StudentEnum;
 use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
@@ -28,23 +29,17 @@ class StudentEnrollmentService extends BaseService
         $this->defaultRelations = [];
     }
 
-    public function getEnrollments(Request $request) {
+    public function getEnrollments(Request $request, string | int $class_id) {
 
-        $sessionId = Helper::isNumeric($request->session_id, false);
+        $this->checkPermission(StudentEnum::CHANGE_STATUS->value);
 
-        $classId = Helper::isNumeric($request->input("class_id"), false);
-
-        $query = $this->model->with($this->defaultRelations);
-
-        if ($sessionId) {
-            $query->where('academic_session_id',$sessionId);
-        }
-
-        if ($classId) {
-            $query->where('class_id',$classId);
-        }
-
-        return $query->latest()->paginate($this->getPerPage($request));
+        return $this->model->with([
+            "student:id,first_name,last_name,middle_name,student_number,photo",
+            "academicSession:id,name",
+            "class:id,name"
+        ])
+            ->select("id", "student_id", "class_id", "academic_session_id", "status")
+            ->where("class_id", $class_id)->get();
     }
 
     public function reassignStudents(Request $request)
@@ -76,13 +71,14 @@ class StudentEnrollmentService extends BaseService
             ->get();
     }
 
-    public function changeStatus(Request $request)
+    public function changeStatus(Request $request, string | int $class_id)
     {
-        
+        $class = SchoolClass::findOrFail($class_id);
+
         $this->checkPermission(StudentEnum::CHANGE_STATUS->value);
 
         $validated = $request->validate([
-            'enrollment_ids'    => 'required|numeric|array',
+            'enrollment_ids'    => 'required|array',
             'enrollment_ids.*'  => 'exists:student_enrollments,id',
             "status"            => [
                                     "bail", 
@@ -90,8 +86,14 @@ class StudentEnrollmentService extends BaseService
                                     "in:active,withdrawn,graduated,transferred"
                                 ]
         ]);
+
+        if($validated['status'] === StudentEnrollmentEnum::PROMOTED){
+            throw new AppException("You are not permitted to change to this status.");
+        }
         // Perform bulk update efficiently
-        StudentEnrollment::whereIn("id", $validated['enrollment_ids'])->update(["status" => $validated['status']]);
+        StudentEnrollment::whereIn("id", $validated['enrollment_ids'])
+            ->where("class_id", $class->id)
+            ->update(["status" => $validated['status']]);
     }
 
     public function reversePromotion(Request $request, int | string $currentEnrollmentId)

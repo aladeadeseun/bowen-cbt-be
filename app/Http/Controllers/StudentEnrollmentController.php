@@ -29,16 +29,16 @@ class StudentEnrollmentController extends Controller
         );
     }
 
-    function getStudentEnrollment(Request $request){
-        return ApiResponse::paginated(
-            $this->service->getEnrollments($request),
-            "Student re-assignment successfully."
+    function getStudentEnrollment(Request $request, string | int $class_id){
+        return ApiResponse::success(
+            $this->service->getEnrollments($request, $class_id),
+            "Student successfully retrieved."
         );
     }
 
-    function changeStatus(Request $request){
+    function changeStatus(Request $request, string | int $class_id){
         //
-        $this->service->changeStatus($request);
+        $this->service->changeStatus($request, $class_id);
 
         return ApiResponse::success(
             null,

@@ -129,6 +129,10 @@ class UserAuthorization {
                 'module' => ModuleEnum::EXAM_TYPE->value,
                 'permissions' => ExamTypeEnum::toSelectOptions()
             ],
+            [
+                'module' => ModuleEnum::QUESTION->value,
+                'permissions' => QuestionEnum::toSelectOptions()
+            ],
         ];
     }
 }

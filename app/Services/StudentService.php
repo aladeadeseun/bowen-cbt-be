@@ -12,6 +12,7 @@ use App\Rules\ActiveCurrentSession;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 class StudentService extends BaseService
@@ -93,6 +94,10 @@ class StudentService extends BaseService
                 new ActiveCurrentSession
             ],
         ]);
+
+        $data['password'] = Hash::make("123456");
+
+        //dd($data);
 
         return DB::transaction(function() use ($data){
 

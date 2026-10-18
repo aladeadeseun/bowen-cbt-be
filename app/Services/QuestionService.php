@@ -65,6 +65,9 @@ class QuestionService extends BaseService
     }
 
     private function validateInput(Request $request){
+        
+        //dd($request->input('options'));
+
         return $request->validate([
             'subject_id' => [
                 'required',
@@ -109,9 +112,21 @@ class QuestionService extends BaseService
             | of multiple choice options (e.g., [Option A, Option B, Option C])
             */
 
-            'option_text' => ['required', 'array', 'min:2'],
-            'option_text.*.type' => ['required', 'string', 'in:doc'],
-            'option_text.*.content' => ['nullable', 'array'],
+            // 'options' => ['required', 'array', 'min:2'],
+            // 'options.*.option_text' => ['required', 'string', 'in:doc'],
+            // 'option_text.*.content' => ['nullable', 'array'],
+
+            // Ensures 'options' is present, is an array, and has at least 2 items
+            'options' => ['required', 'array', 'min:2'],
+
+            // Ensures each item inside 'options' is an array and has an 'option_text' array
+            'options.*.option_text' => ['required', 'array'],
+
+            // (Optional) If option_text itself needs specific values, e.g., 'doc'
+            'options.*.option_text.type' => ['required', 'string', 'in:doc'],
+
+            // Ensures each item inside 'option_text' has a 'content' array which is nullable
+            'options.*.option_text.content' => ['nullable', 'array'],
 
             'options.*.is_correct' => [
                 'boolean',
@@ -178,7 +193,11 @@ class QuestionService extends BaseService
 
         $canAdd = $this->checkPermission(QuestionEnum::CREATE_QUESTION->value, false);
 
+        //dd($request->input('options'));
+
         $data = $this->validateInput($request);
+
+        //dd($data);
 
         if(!$canAdd){
             $this->checkIfAssignToMe($data['subject_id'], $data['class_id'], $request->user()->id);

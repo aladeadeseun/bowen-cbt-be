@@ -27,6 +27,7 @@ class Student extends Authenticatable
         'email',
         'address',
         'photo',
+        'password',
     ];
 
     protected $casts = [ 'date_of_birth' => 'date',];

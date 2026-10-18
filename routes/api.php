@@ -112,13 +112,6 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             [StudentEnrollmentController::class, 'getStudentForReAssignment']
         );
 
-        //changeStatus
-        Route::patch(
-            'students/enrollments/change-status',
-            [StudentEnrollmentController::class, 'changeStatus']
-            //
-        );
-
         Route::patch(
             'students/enrollments/{current_enrollment_id}/reverse-promotion',
             [StudentEnrollmentController::class, 'reversePromotion']
@@ -142,27 +135,17 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         );
 
         //
+        Route::get(
+            'students/{class_id}/enrollments',
+            [StudentEnrollmentController::class, "getStudentEnrollment"]
+        );
 
-        // Route::post(
-        //     'students/enrollments',
-        //     [StudentEnrollmentController::class, "enroll"]
-        // );
-
-        //
-        // Route::get(
-        //     'students/enrollments',
-        //     [StudentEnrollmentController::class, "getStudentEnrollment"]
-        // );
-
-        // Route::post(
-        //     'enrollments/{id}/promote',
-        //     [StudentEnrollmentController::class, 'promote']
-        // );
-
-        // Route::post(
-        //     'enrollments/{id}/withdraw',
-        //     [StudentEnrollmentController::class, 'withdraw']
-        // );
+        //changeStatus
+        Route::patch(
+            'students/{class_id}/enrollments',
+            [StudentEnrollmentController::class, 'changeStatus']
+            //
+        );
 
         Route::apiResource(
             'subjects',

@@ -125,9 +125,9 @@ class SchoolClassService extends BaseService
         
         $validated['sequence_level'] = $this->getSequenceNumber($request);
 
-        $this->createWithUnique($validated, "name", $validated['name']);
+        return $this->createWithUnique($validated, "name", $validated['name']);
 
-        return $this->create($validated);
+        //return $this->create($validated);
     }
 
     function updateClass(Request $request, string | int $id): SchoolClass{
