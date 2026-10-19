@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Enums\ModuleEnum;
+use App\Enums\Permissions\QuestionEnum;
 use App\Exception\AppException;
+use App\Models\TeacherSubjectAssignment;
 use App\Models\User;
 use App\Utility\UserAuthorization;
 use Carbon\Carbon;
@@ -21,10 +23,22 @@ class AuthService extends BaseService{
     private function getAuthPermission(User $user){
         $isStaff = User::isAdminOrStaff($user->user_type);
 
+        //Check if atleast assign subject to user
+        $teacherAssignment = TeacherSubjectAssignment::select()->where('teacher_id', $user->id)->limit(1)->first();
+
+        $permission = UserAuthorization::getCurrentUserPermission($user->id, $isStaff);
+
+        if($teacherAssignment && !isset($permission[ModuleEnum::QUESTION->value])){
+            $permission[ModuleEnum::QUESTION->value] = [];
+            $permission[ModuleEnum::QUESTION->value][] = QuestionEnum::VIEW_QUESTION->value;
+            $permission[ModuleEnum::QUESTION->value][] = QuestionEnum::EDIT_QUESTION->value;
+            $permission[ModuleEnum::QUESTION->value][] = QuestionEnum::CREATE_QUESTION->value;
+        }
+
         return (
             $isStaff 
             ? UserAuthorization::getUserPermission(
-                UserAuthorization::getCurrentUserPermission($user->id, $isStaff),
+                $permission,
                 $user->user_type
             ) 
             : []

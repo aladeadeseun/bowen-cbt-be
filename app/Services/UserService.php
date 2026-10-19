@@ -56,7 +56,7 @@ class UserService extends BaseService
             'phone' => ['required', 'string', 'max:15', 'min:11', 'unique:users,phone'],
         ]);
 
-        $defaultPassword = Str::password(8, true, true, true);
+        $defaultPassword = Str::password(8, true, true, false);
 
         $data['password'] = Hash::make($defaultPassword);
 
@@ -221,7 +221,7 @@ class UserService extends BaseService
             throw new AppException("You cannot reset your own password by yourself.");
         }
 
-        $defaultPassword = Str::password(8, true, true, true);
+        $defaultPassword = Str::password(8, true, true, false);
 
         $user->update(["password" => Hash::make($defaultPassword), "change_psd" => false]);
 

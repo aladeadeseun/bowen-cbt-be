@@ -44,6 +44,7 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
                     'gender'      => strtolower($row['gender']),
                     'phone'       => $row['phone'] ?? null,
                     'address'     => $row['address'] ?? null,
+                    'password'    => Hash::make("123456")
                 ]
             );
 
@@ -56,8 +57,7 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
                     'class_id'              => $this->classId,
                     'status'                => 'active',
                     'enrolled_at'           => now(),
-                    'academic_session_id'   => $this->sessionId,
-                    'password'              => Hash::make("123456")
+                    'academic_session_id'   => $this->sessionId
                 ]
             );
 
@@ -78,7 +78,7 @@ class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, Sk
             'middle_name'    => ['nullable', 'string', 'max:100'],
             'last_name'      => ['required', 'string', 'max:100'],
             'gender'         => ['required', 'in:male,female,Male,Female'],
-            'phone'          => ['nullable', 'string', 'max:30'],
+            'phone'          => ['nullable', 'numeric', 'max:30', 'min:11'],
             'address'        => ['nullable', 'string', 'max:300'],
         ];
     }

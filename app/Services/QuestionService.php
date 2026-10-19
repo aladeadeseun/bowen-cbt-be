@@ -330,7 +330,7 @@ class QuestionService extends BaseService
         $assignedSub = TeacherSubjectAssignment::with([
             "subject:id,name",
             "class:id,name"
-        ])->where("id", $userId)->get();
+        ])->where("teacher_id", $userId)->get();
 
         $output = [
             "subjects"  => [],

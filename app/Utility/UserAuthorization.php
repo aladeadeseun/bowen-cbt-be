@@ -46,7 +46,10 @@ class UserAuthorization {
         };
     }
 
-    static function getUserPermission(array $userModuleWithPermission, string $userType=''){
+    static function getUserPermission(
+        array $userModuleWithPermission, 
+        string $userType='',
+    ){
         /***
          * 
          */
@@ -132,6 +135,10 @@ class UserAuthorization {
             [
                 'module' => ModuleEnum::QUESTION->value,
                 'permissions' => QuestionEnum::toSelectOptions()
+            ],
+            [
+                'module' => ModuleEnum::TEACHER->value,
+                'permissions' => TeacherEnum::toSelectOptions()
             ],
         ];
     }

@@ -422,7 +422,7 @@ class ExamService extends BaseService
                 "student_id", 
                 "started_at", 
                 "submitted_at", 
-                "id"
+                "id", "status"
             )
             ->where("exam_id", $exam->id)
             ->where("status", "<>", ExamAttemptEnum::CANCELLED->value)
