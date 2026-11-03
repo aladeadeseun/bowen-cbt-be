@@ -140,6 +140,10 @@ class UserAuthorization {
                 'module' => ModuleEnum::TEACHER->value,
                 'permissions' => TeacherEnum::toSelectOptions()
             ],
+            [
+                'module' => ModuleEnum::EXAM->value,
+                'permissions' => ExamEnum::toSelectOptions()
+            ],
         ];
     }
 }
