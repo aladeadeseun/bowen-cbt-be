@@ -36,13 +36,13 @@ class SchoolClassService extends BaseService
         // Normalize "SS 1 A" -> "SS 1A"
         // Normalize "JSS 2 B" -> "JSS 2B"
         $name = preg_replace(
-            '/^(JSS|SS)\s([1-3])\s([A-Z])$/',
+            '/^(JSS|SSS)\s([1-3])\s([A-Z])$/',
             '$1 $2$3',
             $name
         );
 
         preg_match(
-            '/^(JSS|SS)\s*([1-3])/',
+            '/^(JSS|SSS)\s*([1-3])/',
             $name,
             $matches
         );
@@ -71,7 +71,7 @@ class SchoolClassService extends BaseService
             return $levelOrder;
         }
 
-        else if($request->input("section") === "SS"){
+        else if($request->input("section") === "SSS"){
             //I am adding 3 is because JSS 3 sequence_level is 3
             //SS 1 level_sequence should be greater than 3
             return ($levelOrder + 3);
@@ -112,13 +112,13 @@ class SchoolClassService extends BaseService
                 'name' => [
                     'required', 'string', 'max:10',
                     //'regex:/^(JSS|SS)\s[1-3]\s?[A-Z]?$/i',
-                    'regex:/^(JSS|SS)\s[1-3][A-Z]?$/',
+                    'regex:/^(JSS|SSS)\s[1-3][A-Z]?$/',
                     Rule::unique("classes", 'name')->withoutTrashed(),
                 ],
             ],
             [ 
                 'name.required' => 'Class name is required.', 
-                'name.regex' => 'Invalid class name. Use a format such as JSS 1, JSS 2A, JSS 2 B, SS 1, or SS 1A.',
+                'name.regex' => 'Invalid class name. Use a format such as JSS 1, JSS 2A, JSS 2 B, SSS 1, or SSS 1A.',
             ]
         );
 
