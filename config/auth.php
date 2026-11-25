@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Student;
 use App\Models\User;
 
 return [
@@ -16,7 +17,7 @@ return [
     */
 
     'defaults' => [
-        'guard' => env('AUTH_GUARD', 'web'),
+        'guard' => env('AUTH_GUARD', 'api'),
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
@@ -43,9 +44,15 @@ return [
             'provider' => 'users',
         ],
 
-        // Dedicated Student Guard
+        // Staff / admin (JWT)
+        'api' => [
+            'driver' => 'jwt',
+            'provider' => 'users',
+        ],
+
+        // Dedicated Student Guard (JWT)
         'student' => [
-            'driver' => 'sanctum',
+            'driver' => 'jwt',
             'provider' => 'students',
         ],
     ],
@@ -77,11 +84,11 @@ return [
         //     'driver' => 'database',
         //     'table' => 'users',
         // ],
-        
+
         // Add your student provider here
         'students' => [
             'driver' => 'eloquent',
-            'model' => App\Models\Student::class,
+            'model' => Student::class,
         ],
     ],
 

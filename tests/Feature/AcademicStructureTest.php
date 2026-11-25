@@ -1,0 +1,160 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Course;
+use App\Models\Department;
+use App\Models\Faculty;
+use App\Models\Level;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
+use Tests\TestCase;
+
+class AcademicStructureTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * @return array<string, string>
+     */
+    private function adminHeaders(): array
+    {
+        $admin = User::factory()->admin()->create();
+
+        return ['Authorization' => 'Bearer '.JWTAuth::fromUser($admin), 'Accept' => 'application/json'];
+    }
+
+    public function test_admin_can_create_update_and_list_faculties(): void
+    {
+        $headers = $this->adminHeaders();
+
+        $id = $this->postJson('/api/faculties', ['name' => 'Basic Medical Sciences', 'code' => 'bms'], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'BASIC MEDICAL SCIENCES')
+            ->assertJsonPath('data.code', 'BMS')
+            ->json('data.id');
+
+        $this->putJson("/api/faculties/{$id}", ['name' => 'Basic Medical Sciences', 'code' => 'FBMS'], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.code', 'FBMS');
+
+        $this->getJson('/api/faculties', $headers)->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_faculty_with_departments_cannot_be_deleted(): void
+    {
+        $headers = $this->adminHeaders();
+        $department = Department::factory()->create();
+
+        $this->deleteJson("/api/faculties/{$department->faculty_id}", [], $headers)->assertStatus(400);
+        $this->assertNotSoftDeleted($department->faculty);
+    }
+
+    public function test_departments_can_be_filtered_by_faculty(): void
+    {
+        $headers = $this->adminHeaders();
+        $faculty = Faculty::factory()->create();
+
+        $this->postJson('/api/departments', ['faculty_id' => $faculty->id, 'name' => 'Anatomy', 'code' => 'ana'], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.faculty.id', $faculty->id)
+            ->assertJsonPath('data.code', 'ANA');
+
+        Department::factory()->create();
+
+        $this->getJson("/api/departments?faculty_id={$faculty->id}", $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'ANATOMY');
+    }
+
+    public function test_level_name_is_derived_from_sequence(): void
+    {
+        $headers = $this->adminHeaders();
+
+        $this->postJson('/api/levels', ['sequence_level' => 3], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.name', '300 Level');
+
+        $this->postJson('/api/levels', ['sequence_level' => 3], $headers)
+            ->assertUnprocessable();
+    }
+
+    public function test_course_can_be_shared_by_several_departments(): void
+    {
+        $headers = $this->adminHeaders();
+        $level = Level::factory()->create();
+        [$anatomy, $nursing] = Department::factory()->count(2)->create();
+
+        $id = $this->postJson('/api/courses', [
+            'code' => 'ana201',
+            'title' => 'Gross Anatomy I',
+            'level_id' => $level->id,
+            'semester' => 1,
+            'units' => 3,
+            'department_ids' => [$anatomy->id, $nursing->id],
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.code', 'ANA 201')
+            ->assertJsonPath('data.semester', 1)
+            ->assertJsonCount(2, 'data.departments')
+            ->json('data.id');
+
+        $this->getJson("/api/courses?department_id={$nursing->id}", $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $id);
+
+        $this->putJson("/api/courses/{$id}", [
+            'code' => 'ANA 201',
+            'title' => 'Gross Anatomy I',
+            'level_id' => $level->id,
+            'semester' => 2,
+            'units' => 3,
+            'department_ids' => [$anatomy->id],
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.semester', 2)
+            ->assertJsonCount(1, 'data.departments');
+    }
+
+    public function test_course_requires_semester_and_at_least_one_department(): void
+    {
+        $headers = $this->adminHeaders();
+
+        $this->postJson('/api/courses', [
+            'code' => 'GST 101',
+            'title' => 'Use of English',
+            'level_id' => Level::factory()->create()->id,
+            'semester' => 3,
+            'units' => 2,
+            'department_ids' => [],
+        ], $headers)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['semester', 'department_ids'], 'errors');
+    }
+
+    public function test_courses_can_be_filtered_by_level_and_semester(): void
+    {
+        $headers = $this->adminHeaders();
+        $course = Course::factory()->create(['semester' => 1]);
+        Course::factory()->create(['semester' => 2, 'level_id' => $course->level_id]);
+
+        $this->getJson("/api/courses?level_id={$course->level_id}&semester=1", $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $course->id);
+    }
+
+    public function test_staff_without_permission_cannot_create_faculty(): void
+    {
+        $staff = User::factory()->create(['change_psd' => true]);
+        $headers = ['Authorization' => 'Bearer '.JWTAuth::fromUser($staff), 'Accept' => 'application/json'];
+
+        $this->postJson('/api/faculties', ['name' => 'Clinical Sciences', 'code' => 'CLS'], $headers)
+            ->assertStatus(400);
+
+        $this->assertDatabaseCount('faculties', 0);
+    }
+}

@@ -18,9 +18,9 @@ return new class extends Migration
             $table->foreignId('academic_session_id')
                 ->constrained();
 
-            $table->foreignId('class_id')
+            $table->foreignId('level_id')
                 ->constrained();
-                
+
             $table->date('enrolled_at')->nullable();
 
             /**

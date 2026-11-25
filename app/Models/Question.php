@@ -4,42 +4,36 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Question extends Model 
+class Question extends Model
 {
     protected $fillable = [
-        'subject_id',
+        'course_id',
         'question',
-        //'type',
-        //'default_mark',
+        // 'type',
+        // 'default_mark',
         'is_active',
-        'class_id',
         'date_filter',
         'creator_id',
-        'hash'
+        'hash',
     ];
 
     protected $casts = [
-        //'default_mark' => 'decimal:2',
+        // 'default_mark' => 'decimal:2',
         'is_active' => 'boolean',
         'question' => 'array',
     ];
 
-    public function subject(): BelongsTo
+    public function course(): BelongsTo
     {
-        return $this->belongsTo(Subject::class);
+        return $this->belongsTo(Course::class);
     }
 
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, "creator_id", "id");
-    }
-
-    public function class(): BelongsTo
-    {
-        return $this->belongsTo(SchoolClass::class, "class_id", "id");
+        return $this->belongsTo(User::class, 'creator_id', 'id');
     }
 
     public function options(): HasMany
@@ -47,7 +41,8 @@ class Question extends Model
         return $this->hasMany(QuestionOption::class);
     }
 
-    function shuffleOptions(): HasMany{
+    public function shuffleOptions(): HasMany
+    {
         return $this->hasMany(QuestionOption::class)->inRandomOrder();
     }
 
@@ -57,7 +52,7 @@ class Question extends Model
             Exam::class,
             'exam_questions'
         )->withPivot([
-            //'sort_order',
+            // 'sort_order',
             'mark',
         ])->withTimestamps();
     }

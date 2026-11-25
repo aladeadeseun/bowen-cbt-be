@@ -11,15 +11,12 @@ return new class extends Migration
         Schema::create('questions', function (Blueprint $table) {
             $table->id();
 
-            $table->foreignId('subject_id')
-                ->constrained();
-
-            $table->foreignId('class_id')
+            $table->foreignId('course_id')
                 ->constrained();
 
             $table->foreignId('creator_id')
                 ->nullable()
-                ->constrained("users", "id");
+                ->constrained('users', 'id');
 
             $table->text('question');
 

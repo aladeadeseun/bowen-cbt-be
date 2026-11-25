@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StudentEnrollment extends Model
@@ -12,7 +12,7 @@ class StudentEnrollment extends Model
     protected $fillable = [
         'student_id',
         'academic_session_id',
-        'class_id',
+        'level_id',
         'enrolled_at',
         'status',
         'promoted_from_enrollment_id',
@@ -32,14 +32,22 @@ class StudentEnrollment extends Model
         return $this->belongsTo(AcademicSession::class);
     }
 
-    public function class(): BelongsTo
+    public function level(): BelongsTo
     {
-        return $this->belongsTo(SchoolClass::class, 'class_id');
+        return $this->belongsTo(Level::class);
     }
 
-    public function subjects(): HasMany
+    public function studentCourses(): HasMany
     {
-        return $this->hasMany(StudentSubject::class);
+        return $this->hasMany(StudentCourse::class);
+    }
+
+    public function courses(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'student_courses')
+            ->using(StudentCourse::class)
+            ->withPivot('id')
+            ->withTimestamps();
     }
 
     public function promotedFrom(): BelongsTo

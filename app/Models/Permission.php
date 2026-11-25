@@ -8,7 +8,7 @@ class Permission extends Model
 {
     //
     protected $fillable = [
-        "content", "user_id"
+        'content', 'user_id',
     ];
 
     public $timestamps = false;

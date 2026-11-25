@@ -15,11 +15,16 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(LevelSeeder::class);
+
         // User::factory(10)->create();
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        // Default admin — change the password after first login.
+        User::factory()->admin()->create([
+            'name' => 'Administrator',
+            'email' => 'admin@example.com',
+            'phone' => '08000000000',
+            'change_psd' => false,
         ]);
     }
 }

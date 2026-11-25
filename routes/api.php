@@ -1,65 +1,65 @@
 <?php
 
 use App\Http\Controllers\AcademicSessionController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CourseController;
+use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ExamAccessLogController;
 use App\Http\Controllers\ExamAttemptController;
-use App\Http\Controllers\ExamIpRuleController;
-use App\Http\Controllers\SchoolClassController;
-use App\Http\Controllers\StudentController;
-use App\Http\Controllers\StudentEnrollmentController;
-use App\Http\Controllers\StudentSubjectController;
-use App\Http\Controllers\SubjectController;
-use App\Http\Controllers\TeacherSubjectAssignmentController;
-use App\Http\Controllers\UserController;
-use App\Http\Controllers\ExamCredentialController;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ExamController;
+use App\Http\Controllers\ExamCredentialController;
+use App\Http\Controllers\ExamIpRuleController;
 use App\Http\Controllers\ExamTypeController;
+use App\Http\Controllers\FacultyController;
+use App\Http\Controllers\LevelController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\ServeUploadedFileController;
 use App\Http\Controllers\StudentAuthController;
+use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentEnrollmentController;
+use App\Http\Controllers\StudentSubjectController;
+use App\Http\Controllers\TeacherSubjectAssignmentController;
+use App\Http\Controllers\UserController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
 // Route::get('/user', function (Request $request) {
 //     return $request->user();
-// })->middleware('auth:sanctum');
+// })->middleware('auth:api');
 
-Route::get("/", function(Request $request){
-    return response()->json(["success"=>true, "message"=>"Hello world"]);
+Route::get('/', function (Request $request) {
+    return response()->json(['success' => true, 'message' => 'Hello world']);
 });
 
-//Route::prefix('admin')
+// Route::prefix('admin')
 
-Route::post("login", [AuthController::class, "login"]);
+Route::post('login', [AuthController::class, 'login']);
 
-//I need to use student/login because of conflict with admin routes, do not change
-Route::post("student/login", [StudentAuthController::class, "login"]);
+// I need to use student/login because of conflict with admin routes, do not change
+Route::post('student/login', [StudentAuthController::class, 'login']);
 
-Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
+Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
 
-    Route::get(uri:"logout", action:[AuthController::class, "logout"]);    
-    Route::get(uri:"current-user", action:[AuthController::class, "currentUser"]);
-    Route::post(uri:"change-password", action:[AuthController::class, "changePassword"]);
+    Route::get(uri: 'logout', action: [AuthController::class, 'logout']);
+    Route::get(uri: 'current-user', action: [AuthController::class, 'currentUser']);
+    Route::post(uri: 'change-password', action: [AuthController::class, 'changePassword']);
 
     Route::get(
         'file-upload/{which}/{file}',
-        [ServeUploadedFileController::class, "serveQuestionImage"]
-    )->name("serve_uploaded_file");
+        [ServeUploadedFileController::class, 'serveQuestionImage']
+    )->name('serve_uploaded_file');
 
-
-    //Admin Staff API
+    // Admin Staff API
     Route::middleware([
         'has.change.psd.is.active',
-        'add.perm.to.req', 
-        'log.admin.activity'
-    ])->group(function(){
+        'add.perm.to.req',
+        'log.admin.activity',
+    ])->group(function () {
 
         Route::apiResource(
             'academic-sessions',
             AcademicSessionController::class
-        )->only(["store", "index", "update"]);
-        
+        )->only(['store', 'index', 'update']);
 
         Route::patch(
             'academic-sessions/{id}/set-current',
@@ -71,10 +71,9 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             [AcademicSessionController::class, 'getCurrentSession']
         );
 
-        Route::apiResource(
-            'classes',
-            SchoolClassController::class
-        );
+        Route::apiResource('faculties', FacultyController::class);
+        Route::apiResource('departments', DepartmentController::class);
+        Route::apiResource('levels', LevelController::class);
 
         Route::apiResource(
             'exam-types',
@@ -84,7 +83,7 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         Route::apiResource(
             'students',
             StudentController::class
-        )->only(["store", "index", "update"]);
+        )->only(['store', 'index', 'update']);
 
         Route::get(
             'students/{id}/current-enrollment',
@@ -127,7 +126,7 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             [StudentEnrollmentController::class, 'promoteStudents']
         );
 
-        //getStudentForReAssignment
+        // getStudentForReAssignment
 
         Route::patch(
             'students/{next_class_id}/enrollments/promotions',
@@ -137,20 +136,17 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         //
         Route::get(
             'students/{class_id}/enrollments',
-            [StudentEnrollmentController::class, "getStudentEnrollment"]
+            [StudentEnrollmentController::class, 'getStudentEnrollment']
         );
 
-        //changeStatus
+        // changeStatus
         Route::patch(
             'students/{class_id}/enrollments',
             [StudentEnrollmentController::class, 'changeStatus']
             //
         );
 
-        Route::apiResource(
-            'subjects',
-            SubjectController::class
-        );
+        Route::apiResource('courses', CourseController::class);
 
         // Route::apiResource(
         //     'student-subjects',
@@ -169,17 +165,17 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
 
         Route::delete(
             'student-subjects/{id}',
-            [StudentSubjectController::class, "deleteSubjectAssignToStudent"]
+            [StudentSubjectController::class, 'deleteSubjectAssignToStudent']
         );
 
         Route::get(
             'teacher-subject-assignments',
-            [TeacherSubjectAssignmentController::class, "index"]
+            [TeacherSubjectAssignmentController::class, 'index']
         );
 
         Route::post(
             'teacher-subject-assignments',
-            [TeacherSubjectAssignmentController::class, "assignTeacher"]
+            [TeacherSubjectAssignmentController::class, 'assignTeacher']
         );
 
         Route::get(
@@ -190,22 +186,22 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         Route::apiResource(
             'questions',
             QuestionController::class
-        )->only(["index", "store", 'update']);
+        )->only(['index', 'store', 'update']);
 
         Route::post(
             'questions/upload-image',
-            [QuestionController::class, "uploadImage"]
+            [QuestionController::class, 'uploadImage']
         );
 
-        //getDateFilter
+        // getDateFilter
         Route::get(
             'questions/date-filters/{class_id}/{subject_id}',
-            [QuestionController::class, "getDateFilter"]
+            [QuestionController::class, 'getDateFilter']
         );
 
         Route::get(
             'questions/subject-class/{from}',
-            [QuestionController::class, "getClassAndSubject"]
+            [QuestionController::class, 'getClassAndSubject']
         );
 
         Route::get(
@@ -222,7 +218,7 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         Route::apiResource(
             'exams',
             ExamController::class
-        )->only(["index", "store", "update"]);
+        )->only(['index', 'store', 'update']);
 
         Route::patch(
             'exams/{id}/questions',
@@ -305,7 +301,7 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         Route::apiResource(
             'exam-ip-rules',
             ExamIpRuleController::class
-        )->only(["index", "store", "destroy"]);
+        )->only(['index', 'store', 'destroy']);
 
         Route::get(
             'exam-access-logs',
@@ -322,10 +318,9 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
             [ExamAttemptController::class, 'rePermit']
         );
 
-        //End Admin Route
+        // End Admin Route
 
-
-        //Teacher Route
+        // Teacher Route
         Route::get(
             'teachers/subjects',
             [TeacherSubjectAssignmentController::class, 'mySubjects']
@@ -351,33 +346,33 @@ Route::middleware(['jwt.cookie', 'auth:sanctum'])->group(function () {
         //     [QuestionController::class, 'destroy']
         // );
 
-        Route::get("users/all-permissions",[UserController::class, "getPermissions"]);
-        Route::apiResource("users", UserController::class)->only(["store", "update", "index"]);
-        Route::patch("users/{id}/toggle-account", [UserController::class, "toggleStaffAccount"]);
-        Route::get("users/{id}/permissions", [UserController::class, "getUserPermission"]);
-        Route::put("users/{id}/save-permission", [UserController::class, "savePermission"]);
+        Route::get('users/all-permissions', [UserController::class, 'getPermissions']);
+        Route::apiResource('users', UserController::class)->only(['store', 'update', 'index']);
+        Route::patch('users/{id}/toggle-account', [UserController::class, 'toggleStaffAccount']);
+        Route::get('users/{id}/permissions', [UserController::class, 'getUserPermission']);
+        Route::put('users/{id}/save-permission', [UserController::class, 'savePermission']);
         //
-        Route::patch("users/{id}/reset-password", [UserController::class, "resetUserPassword"]);
+        Route::patch('users/{id}/reset-password', [UserController::class, 'resetUserPassword']);
 
-        //End Teacher Route
-    });//end middleware
-    //Admin Staff API
+        // End Teacher Route
+    }); // end middleware
+    // Admin Staff API
 });
 
-//login
-Route::middleware(['auth:student'])->group(function () {
-    Route::get(uri:"/student/logout", action:[StudentAuthController::class, "logout"]);
+// login
+Route::middleware(['jwt.cookie', 'auth:student'])->group(function () {
+    Route::get(uri: '/student/logout', action: [StudentAuthController::class, 'logout']);
     Route::get('/student/dashboard', [StudentAuthController::class, 'dashboard']); // Student viewing available exams
-    Route::get('/student/exam/{exam_id}', [ExamAttemptController::class, "start"]);
+    Route::get('/student/exam/{exam_id}', [ExamAttemptController::class, 'start']);
     Route::put(
-        "student/exam-attempts/{attempt_id}/answers/{question_id}", 
+        'student/exam-attempts/{attempt_id}/answers/{question_id}',
         [ExamAttemptController::class, 'saveExamQuestionOption']
     );
 
-    //submit
+    // submit
     Route::post(
         'student/exam-attempts/{exam_attempt_id}/submit-exam',
-        [ExamAttemptController::class, "submit"]
+        [ExamAttemptController::class, 'submit']
     );
-    //Route::post('/student/exams/{exam}/submit', [StudentExamController::class, 'submit']);
+    // Route::post('/student/exams/{exam}/submit', [StudentExamController::class, 'submit']);
 });

@@ -3,21 +3,33 @@
 namespace App\Models;
 
 use App\Enums\StudentEnrollmentEnum;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
+use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
 
 #[Hidden(['password'])]
-class Student extends Authenticatable
+class Student extends Authenticatable implements JWTSubject
 {
-    use SoftDeletes, HasApiTokens, Notifiable;
-    
+    use Notifiable, SoftDeletes;
+
+    public function getJWTIdentifier(): mixed
+    {
+        return $this->getKey();
+    }
+
+    public function getJWTCustomClaims(): array
+    {
+        return ['user_type' => 'student'];
+    }
+
     protected $fillable = [
         'student_number',
+        'department_id',
         'first_name',
         'middle_name',
         'last_name',
@@ -30,7 +42,12 @@ class Student extends Authenticatable
         'password',
     ];
 
-    protected $casts = [ 'date_of_birth' => 'date',];
+    protected $casts = ['date_of_birth' => 'date'];
+
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class);
+    }
 
     public function enrollments(): HasMany
     {
@@ -41,13 +58,13 @@ class Student extends Authenticatable
     {
         // Ensures you get the latest enrollment but should not be cancelled
         return $this->hasOne(StudentEnrollment::class)
-                ->where('status', '!=', StudentEnrollmentEnum::CANCELLED->value)
-                ->latest(); 
+            ->where('status', '!=', StudentEnrollmentEnum::CANCELLED->value)
+            ->latest();
     }
 
     public function activeEnrollment(): HasOne
     {
-        // Ensures you get the latest active record if duplicates exist 
+        // Ensures you get the latest active record if duplicates exist
         return $this->hasOne(StudentEnrollment::class)
             ->where('status', 'active')
             ->latest();

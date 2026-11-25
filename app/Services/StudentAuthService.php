@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Services;
 
 use App\Enums\ExamAttemptEnum;
@@ -6,125 +7,130 @@ use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
-use App\Models\ExamStudent;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 
-class StudentAuthService{
+class StudentAuthService
+{
+    public function login(Request $request)
+    {
 
-    function login(Request $request){
-        
-        $validated = $request->only(['admissionNumber', 'password']);
+        // Students log in with their matric number.
+        $validated = [
+            'matricNumber' => $request->input('matricNumber'),
+            'password' => $request->input('password'),
+        ];
         $validator = Validator::make(
-            $validated, 
+            $validated,
             [
-                'admissionNumber'   =>'required|string',
-                'password'          => 'required|string|min:4|max:20'
+                'matricNumber' => 'required|string',
+                'password' => 'required|string|min:4|max:20',
             ]
         );
 
-        if($validator->fails()){
-            throw new AppException("Invalid login crendentials");
+        if ($validator->fails()) {
+            throw new AppException('Invalid login crendentials');
         }
 
         $student = Student::select()
-            ->where("student_number", $validated['admissionNumber'])
+            ->where('student_number', $validated['matricNumber'])
             ->limit(1)->first();
-        
-        if(!$student){
-            throw new AppException("Invalid login crendentials");
+
+        if (! $student) {
+            throw new AppException('Invalid login crendentials');
         }
 
-        if(!Hash::check($validated['password'], $student->password)){
-            throw new AppException("Invalid login crendentials");
+        if (! Hash::check($validated['password'], $student->password)) {
+            throw new AppException('Invalid login crendentials');
         }
 
         // Creates a token specifically tracked for the student
-        //$token = $student->createToken('student-token')->plainTextToken;
+        // $token = $student->createToken('student-token')->plainTextToken;
 
-        // 1. Define when it expires (e.g., 1 day from now)
-        $expiresAt = now()->addDays(1);
+        $token = Auth::guard('student')->login($student);
+        $expiresAt = now()->addMinutes(Auth::guard('student')->factory()->getTTL());
 
-        $device = 'student-token';
-
-        //dd($user);
-        //$isStaff = User::isAdminOrStaff($user->user_type);
+        // dd($user);
+        // $isStaff = User::isAdminOrStaff($user->user_type);
         return [
-            'user' => $student, 
+            'user' => $student,
             // 2. Generate the token with the expiration
-            'token' => $student->createToken($device, ["*"], $expiresAt)->plainTextToken,
+            'token' => $token,
             // Return as a Unix timestamp (seconds)
-            //'expires_at_timestamp' => $expiresAt->timestamp, 
+            // 'expires_at_timestamp' => $expiresAt->timestamp,
             // Or in milliseconds if your frontend countdown timer needs it:
             'expiresAtMs' => $expiresAt->timestamp,
-            "authPerms" => [],
+            'authPerms' => [],
         ];
     }
 
-    function dashboard(Request $request){
+    public function dashboard(Request $request)
+    {
         $exams = [];
-        
+
         $student = $request->user();
 
         $studentEnrollment = StudentEnrollment::select()
-                            ->where("status", StudentEnrollmentEnum::ACTIVE->value)
-                            ->latest()->first();
-    
-        //Get Available exam for the student
-        if($studentEnrollment){
-            //get current time
+            ->where('status', StudentEnrollmentEnum::ACTIVE->value)
+            ->latest()->first();
+
+        // Get Available exam for the student
+        if ($studentEnrollment) {
+            // get current time
             $now = now();
 
-            //select available exam
+            // select available exam
             $availableExams = Exam::select(
-                "id", "ends_at", 
-                "starts_at", 
-                "class_id",
-                "subject_id", 
-                "academic_session_id"
+                'id', 'ends_at',
+                'starts_at',
+                'class_id',
+                'subject_id',
+                'academic_session_id'
             )
-                ->where("exams.class_id", $studentEnrollment->class_id)
-                //->where("exams.subject_id", $studentEnrollment->subject_id)
+                ->where('exams.class_id', $studentEnrollment->class_id)
+                // ->where("exams.subject_id", $studentEnrollment->subject_id)
                 ->where('academic_session_id', $studentEnrollment->academic_session_id)
-                ->where("starts_at", "<=", $now)
-                ->where("ends_at", ">=", $now)
+                ->where('starts_at', '<=', $now)
+                ->where('ends_at', '>=', $now)
                 ->get();
-            
-            //dd($availableExams);
-            
-            if($availableExams->count() > 0){
+
+            // dd($availableExams);
+
+            if ($availableExams->count() > 0) {
                 $examIds = [];
-                foreach($availableExams as $available){
+                foreach ($availableExams as $available) {
                     $examIds[$available->id] = true;
                 }
 
-                foreach(ExamAttempt::select("exam_id", "status")
-                    ->where("student_id", $student->id)
-                    ->whereIn("exam_id", array_keys($examIds))->get() as $attempt
-                ){
-                    if(isset($examIds[$attempt->exam_id]) && $attempt->status !== ExamAttemptEnum::RE_PERMITTED->value){
+                foreach (ExamAttempt::select('exam_id', 'status')
+                    ->where('student_id', $student->id)
+                    ->whereIn('exam_id', array_keys($examIds))->get() as $attempt
+                ) {
+                    if (isset($examIds[$attempt->exam_id]) && $attempt->status !== ExamAttemptEnum::RE_PERMITTED->value) {
                         unset($examIds[$attempt->exam_id]);
                     }
-                }//end foreach
+                }// end foreach
 
-                if(count($examIds) > 0){
+                if (count($examIds) > 0) {
                     $exams = Exam::with([
                         'academicSession:id,name',
                         'class:id,name',
                         'subject:id,name',
-                        'examType:id,name'
-                    ])->whereIn("id", array_keys($examIds))->get();
+                        'examType:id,name',
+                    ])->whereIn('id', array_keys($examIds))->get();
                 }
-            }//end if($availableExams->count() > 0)
+            }// end if($availableExams->count() > 0)
         }
+
         return $exams;
     }
 
     public function logout(Request $request): void
     {
-        $request->user()?->currentAccessToken()?->delete();
+        Auth::guard('student')->logout();
     }
 }

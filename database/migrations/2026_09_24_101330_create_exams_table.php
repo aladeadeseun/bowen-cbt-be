@@ -15,14 +15,11 @@ return new class extends Migration
             $table->foreignId('academic_session_id')
                 ->constrained();
 
-            $table->foreignId('class_id')
-                ->constrained();
-
-            $table->foreignId('subject_id')
+            $table->foreignId('course_id')
                 ->constrained();
 
             $table->foreignId('exam_type_id')
-                ->constrained("exam_types");
+                ->constrained('exam_types');
 
             $table->text('instructions')->nullable();
 

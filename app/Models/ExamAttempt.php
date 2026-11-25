@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Exception\AppException;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -53,24 +54,27 @@ class ExamAttempt extends Model
         );
     }
 
-    static function isOngoing(\Carbon\CarbonInterface $start, \Carbon\CarbonInterface $end, bool $fromRepermit): bool
+    public static function isOngoing(CarbonInterface $start, CarbonInterface $end, bool $fromRepermit): bool
     {
         $now = now();
-        
+
         // Check if current time falls strictly between start and end time
-        if($now->between($start, $end))
+        if ($now->between($start, $end)) {
             return true;
+        }
 
         throw new AppException(
-            $fromRepermit 
+            $fromRepermit
             ? 'This exam is no more available at this time, cannot repermit student.'
-            : "This exam is no more available at this time."
+            : 'This exam is no more available at this time.'
         );
     }
 
-     static function timeRemaining(string | Carbon $startedAt, int | string $durationMinutes){
-        if(is_string($startedAt))
+    public static function timeRemaining(string|Carbon $startedAt, int|string $durationMinutes)
+    {
+        if (is_string($startedAt)) {
             $startedAt = Carbon::parse($startedAt);
+        }
 
         // Calculate when the exam is supposed to end
         $expiresAt = $startedAt->copy()->addSeconds($durationMinutes);

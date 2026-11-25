@@ -11,8 +11,10 @@ return new class extends Migration
         Schema::create('students', function (Blueprint $table) {
             $table->id();
 
-            //this is admission number
+            // this is admission number
             $table->string('student_number')->unique();
+
+            $table->foreignId('department_id')->constrained();
 
             $table->string('first_name');
             $table->string('middle_name')->nullable();
@@ -20,10 +22,10 @@ return new class extends Migration
 
             $table->date('date_of_birth')->nullable();
 
-            $table->enum('gender', [ 'male','female' ])->nullable();
+            $table->enum('gender', ['male', 'female'])->nullable();
 
             $table->string('phone')->nullable();
-            
+
             $table->string('address')->nullable();
 
             $table->string('photo')->nullable();

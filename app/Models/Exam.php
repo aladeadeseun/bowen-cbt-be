@@ -4,15 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Exam extends Model
 {
     protected $fillable = [
         'academic_session_id',
-        'class_id',
-        'subject_id',
+        'course_id',
         'instructions',
         'duration_minutes',
         'total_marks',
@@ -34,7 +33,7 @@ class Exam extends Model
         'randomize_options' => 'boolean',
         'show_result_to_students' => 'boolean',
         'is_active' => 'boolean',
-        'has_credentials' => 'boolean'
+        'has_credentials' => 'boolean',
     ];
 
     public function academicSession(): BelongsTo
@@ -42,14 +41,10 @@ class Exam extends Model
         return $this->belongsTo(AcademicSession::class);
     }
 
-    public function class(): BelongsTo
+    /** Level and semester come from the course. */
+    public function course(): BelongsTo
     {
-        return $this->belongsTo(SchoolClass::class, 'class_id');
-    }
-
-    public function subject(): BelongsTo
-    {
-        return $this->belongsTo(Subject::class);
+        return $this->belongsTo(Course::class);
     }
 
     public function questions(): BelongsToMany
@@ -64,7 +59,8 @@ class Exam extends Model
         )->orderByPivot('created_at', 'desc'); // Qualified table name
     }
 
-    function examQuestions(): BelongsToMany{
+    public function examQuestions(): BelongsToMany
+    {
         return $this->belongsToMany(
             Question::class,
             'exam_questions',
@@ -80,10 +76,10 @@ class Exam extends Model
         return $this->belongsToMany(
             Student::class,
             'exam_students',
-            "exam_id",
-            "student_id",
-            "id",
-            "id"
+            'exam_id',
+            'student_id',
+            'id',
+            'id'
         );
     }
 
@@ -107,7 +103,8 @@ class Exam extends Model
         return $this->hasMany(ExamAccessLog::class);
     }
 
-    public function examType(): BelongsTo{
-        return $this->belongsTo(ExamType::class, "exam_type_id", "id");
+    public function examType(): BelongsTo
+    {
+        return $this->belongsTo(ExamType::class, 'exam_type_id', 'id');
     }
 }

@@ -12,5 +12,5 @@ Route::get('/', function () {
     );
 })->where(
     'path',
-    '^(?!api(?:/|$)|sanctum(?:/|$)).*'
+    '^(?!api(?:/|$)).*'
 );
