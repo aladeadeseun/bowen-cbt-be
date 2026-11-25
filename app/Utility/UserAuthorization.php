@@ -13,11 +13,11 @@ use App\Enums\Permissions\ExamManagementEnum;
 use App\Enums\Permissions\ExamTypeEnum;
 use App\Enums\Permissions\FacultyEnum;
 use App\Enums\Permissions\IpManagementEnum;
+use App\Enums\Permissions\LecturerEnum;
 use App\Enums\Permissions\LevelEnum;
 use App\Enums\Permissions\QuestionEnum;
 use App\Enums\Permissions\ResultEnum;
 use App\Enums\Permissions\StudentEnum;
-use App\Enums\Permissions\TeacherEnum;
 use App\Enums\Permissions\UserEnum;
 use App\Models\Permission;
 use App\Models\User;
@@ -28,14 +28,14 @@ class UserAuthorization
 {
     public static function getModulePermissionHelper(string $mod)
     {
-        // Users, Students, Teachers, Classes, Subjects, Questions, Exams,
+        // Users, Students, Lecturers, Faculties, Departments, Levels, Courses, Questions, Exams,
         // Exam Credentials, Exam Management, IP Management, Results,
         // Audit, Exam Access Log
         return match ($mod) {
             'Academic Session' => AcademicSessionEnum::values(),
             'Users' => UserEnum::values(),
             'Students' => StudentEnum::values(),
-            'Teachers' => TeacherEnum::values(),
+            'Lecturers' => LecturerEnum::values(),
             'Faculties' => FacultyEnum::values(),
             'Departments' => DepartmentEnum::values(),
             'Levels' => LevelEnum::values(),
@@ -158,8 +158,8 @@ class UserAuthorization
                 'permissions' => QuestionEnum::toSelectOptions(),
             ],
             [
-                'module' => ModuleEnum::TEACHER->value,
-                'permissions' => TeacherEnum::toSelectOptions(),
+                'module' => ModuleEnum::LECTURER->value,
+                'permissions' => LecturerEnum::toSelectOptions(),
             ],
             [
                 'module' => ModuleEnum::EXAM->value,

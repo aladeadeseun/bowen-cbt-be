@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\StudentEnrollmentEnum;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -15,7 +16,7 @@ use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
 #[Hidden(['password'])]
 class Student extends Authenticatable implements JWTSubject
 {
-    use Notifiable, SoftDeletes;
+    use HasFactory, Notifiable, SoftDeletes;
 
     public function getJWTIdentifier(): mixed
     {
@@ -28,7 +29,7 @@ class Student extends Authenticatable implements JWTSubject
     }
 
     protected $fillable = [
-        'student_number',
+        'matric_number',
         'department_id',
         'first_name',
         'middle_name',

@@ -4,13 +4,11 @@ namespace App\Services;
 
 use App\Enums\ExamAttemptEnum;
 use App\Enums\Permissions\ExamManagementEnum;
-use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamAttemptAnswer;
 use App\Models\QuestionOption;
-use App\Models\StudentEnrollment;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,38 +21,37 @@ class ExamAttemptService extends BaseService
         protected ExamAttempt $attempt,
         private CbtCacheSessionService $cacheService
     ) {
-        
+
         $this->model = $attempt;
 
         /**
-         * 'exam.subject',
-         * 'exam.schoolClass',
+         * 'exam.course',
          * 'student',
          * 'answers.question',
          * 'answers.questionOption',
          */
         $this->defaultRelations = [
-            'subject:id,name',
-            'class:id,name',
+            'course:id,code,title,level_id,semester',
             'examType:id,name',
-            'academicSession:id,name'
-            //'shuffledQuestions:id,question'
+            'academicSession:id,name',
+            // 'shuffledQuestions:id,question'
         ];
     }
 
-    private function shuffleIfNeccessary(Exam $exam){
+    private function shuffleIfNeccessary(Exam $exam)
+    {
 
         $examToArray = $exam->toArray();
 
-        if($exam->randomize_questions){
+        if ($exam->randomize_questions) {
             shuffle($examToArray['exam_questions']);
         }
 
         $questionIds = [];
 
-        foreach($examToArray['exam_questions'] as $index => $question){
-            
-            if($exam->randomize_options){
+        foreach ($examToArray['exam_questions'] as $index => $question) {
+
+            if ($exam->randomize_options) {
                 shuffle($question['options']);
             }
 
@@ -63,20 +60,20 @@ class ExamAttemptService extends BaseService
         }
 
         $totalQuestion = count($examToArray['exam_questions']);
-        
-        if($totalQuestion === 0){
-            throw new AppException("Question is yet to be added to the exam, contact admin.");
+
+        if ($totalQuestion === 0) {
+            throw new AppException('Question is yet to be added to the exam, contact admin.');
         }
 
-        if($totalQuestion < $exam->total_marks){
+        if ($totalQuestion < $exam->total_marks) {
             throw new AppException(
-                "Total selected question is not up to total question set for exam, contact admin."
+                'Total selected question is not up to total question set for exam, contact admin.'
             );
         }
 
         return [
-            "examToArray" => $examToArray,
-            "questionIds" => $questionIds
+            'examToArray' => $examToArray,
+            'questionIds' => $questionIds,
         ];
     }
 
@@ -90,16 +87,15 @@ class ExamAttemptService extends BaseService
      * Create the Redis session using that attempt's ID.
      * Return the questions and options to React, without correct-answer information.
      */
-
     public function startExam(
         Request $request,
-        string | int $examId,
+        string|int $examId,
         ?int $credentialId,
         string $ip
     ) {
 
         $student = $request->user();
-        
+
         Helper::isNumeric($examId);
 
         return DB::transaction(
@@ -122,29 +118,29 @@ class ExamAttemptService extends BaseService
 
                 if ($existing) {
 
-                    //submitted
-                    if($existing->status === ExamAttemptEnum::SUBMITTED->value){
+                    // submitted
+                    if ($existing->status === ExamAttemptEnum::SUBMITTED->value) {
                         throw new AppException(
                             'This exam is already attempted by you, you cannot retake exam.'
                         );
                     }
 
-                    if($existing->status === ExamAttemptEnum::TERMINATED->value){
+                    if ($existing->status === ExamAttemptEnum::TERMINATED->value) {
                         throw new AppException(
                             'This exam is already terminated.'
                         );
                     }
 
-                    if($existing->status === ExamAttemptEnum::EXPIRED->value){
+                    if ($existing->status === ExamAttemptEnum::EXPIRED->value) {
                         throw new AppException(
                             'This exam is expired.'
                         );
                     }
 
-                    if($existing->status === ExamAttemptEnum::IN_PROGRESS->value){
+                    if ($existing->status === ExamAttemptEnum::IN_PROGRESS->value) {
 
                         $timeRemainingInSecs = ExamAttempt::timeRemaining(
-                            $existing->started_at, 
+                            $existing->started_at,
                             $existing->time_remaining_seconds
                         );
 
@@ -155,49 +151,44 @@ class ExamAttemptService extends BaseService
                         $this->defaultRelations = [
                             ...$this->defaultRelations,
                             'examQuestions' => function ($query) use ($questionIds) {
-                                $query->select("id", "question")
-                                ->whereIn("id", $questionIds); // Dynamically applies the limit per exam
+                                $query->select('id', 'question')
+                                    ->whereIn('id', $questionIds); // Dynamically applies the limit per exam
                             },
-                            'examQuestions.options:id,option_text,question_id' 
+                            'examQuestions.options:id,option_text,question_id',
                         ];
-                        //return ;
+                        // return ;
                         extract($this->shuffleIfNeccessary($exam->fresh($this->defaultRelations)));
+
                         return [
-                            "attempt"                   => $existing,
-                            "exam"                      => $examToArray,
-                            "cbt_session"               => $this->cacheService->getSession($existing->id),
-                            "student"                   => $student,
-                            'time_remaining_seconds'    => max(0, $timeRemainingInSecs),
+                            'attempt' => $existing,
+                            'exam' => $examToArray,
+                            'cbt_session' => $this->cacheService->getSession($existing->id),
+                            'student' => $student,
+                            'time_remaining_seconds' => max(0, $timeRemainingInSecs),
                         ];
                     }
 
-                    if($existing->status !== ExamAttemptEnum::RE_PERMITTED->value){
-                        throw new AppException("You are not permitted to re-take exam");
+                    if ($existing->status !== ExamAttemptEnum::RE_PERMITTED->value) {
+                        throw new AppException('You are not permitted to re-take exam');
                     }
 
-                    $existing->update(["status" => ExamAttemptEnum::CANCELLED-> value]);
+                    $existing->update(['status' => ExamAttemptEnum::CANCELLED->value]);
                 }
 
-                //check if student is eligible to take exam
-                $studentEnrollment = StudentEnrollment::select()
-                            ->where("status", StudentEnrollmentEnum::ACTIVE->value)
-                            ->latest()->first();
+                // check if student is eligible to take exam
+                // eligible = this student is active in the exam's session and has been added to the exam's course
+                $isEligible = $exam->eligibleEnrollments()->where('student_id', $studentId)->exists();
 
-                if(!$studentEnrollment){
-                    throw new AppException("You are not eligible to take this exam");
+                if (! $isEligible) {
+                    throw new AppException('You are not eligible to take this exam');
                 }
-
-                if(
-                    $studentEnrollment->academic_session_id !== $exam->academic_session_id
-                    || $studentEnrollment->class_id !== $exam->class_id
-                ) throw new AppException("You are not eligible to take this exam");
 
                 $this->defaultRelations = [
                     ...$this->defaultRelations,
                     'examQuestions' => function ($query) use ($exam) {
-                        $query->select("id", "question")->limit($exam->total_marks); // Dynamically applies the limit per exam
+                        $query->select('id', 'question')->limit($exam->total_marks); // Dynamically applies the limit per exam
                     },
-                    'examQuestions.options:id,option_text,question_id' 
+                    'examQuestions.options:id,option_text,question_id',
                 ];
 
                 $attemptNumber = $this->model
@@ -206,15 +197,15 @@ class ExamAttemptService extends BaseService
                     ->max('attempt_number') + 1;
 
                 $attempt = $this->model->create([
-                    'exam_id'                   => $examId,
-                    'student_id'                => $studentId,
-                    'exam_credential_id'        => $credentialId,
-                    'attempt_number'            => $attemptNumber,
-                    'started_at'                => now(),
-                    'last_activity_at'          => now(),
-                    'time_remaining_seconds'    => $exam->duration_minutes * 60,
-                    'status'                    => 'in_progress',
-                    'started_ip'                => $ip,
+                    'exam_id' => $examId,
+                    'student_id' => $studentId,
+                    'exam_credential_id' => $credentialId,
+                    'attempt_number' => $attemptNumber,
+                    'started_at' => now(),
+                    'last_activity_at' => now(),
+                    'time_remaining_seconds' => $exam->duration_minutes * 60,
+                    'status' => 'in_progress',
+                    'started_ip' => $ip,
                 ]);
 
                 extract($this->shuffleIfNeccessary($exam->fresh($this->defaultRelations)));
@@ -222,20 +213,21 @@ class ExamAttemptService extends BaseService
                 $this->cacheService->start($attempt, $questionIds, $exam->duration_minutes);
 
                 return [
-                    "attempt"                   => $attempt,
-                    "exam"                      => $examToArray,
-                    "cbt_session"               => [],
-                    "student"                   => $student,
-                    'time_remaining_seconds'    => ExamAttempt::timeRemaining(
+                    'attempt' => $attempt,
+                    'exam' => $examToArray,
+                    'cbt_session' => [],
+                    'student' => $student,
+                    'time_remaining_seconds' => ExamAttempt::timeRemaining(
                         $attempt->started_at,
                         $attempt->time_remaining_seconds
-                    )
+                    ),
                 ];
             }
         );
     }
 
-    public function rePermit(int | string $attemptId): ExamAttempt {
+    public function rePermit(int|string $attemptId): ExamAttempt
+    {
 
         $this->checkPermission(ExamManagementEnum::RE_PERMIT->value);
 
@@ -250,14 +242,14 @@ class ExamAttemptService extends BaseService
         return $attempt->fresh();
     }
 
-    public function submit(Request $request, string | int $attemptId, string $ip)
+    public function submit(Request $request, string|int $attemptId, string $ip)
     {
         $attempt = ExamAttempt::findOrFail($attemptId);
 
         // Only clear Redis after the database transaction succeeds.
         $this->cacheService->clearSession($attempt);
 
-        $validated = ["answers" => $request->input("answers")];
+        $validated = ['answers' => $request->input('answers')];
 
         $validator = Validator::make(
             $validated,
@@ -267,9 +259,9 @@ class ExamAttemptService extends BaseService
             ]
         );
 
-        if($validator->fails()){
-            Log::error("Validation fails during cbt exam submission", $validated);
-            throw new AppException("Validation fails, please contact admin");
+        if ($validator->fails()) {
+            Log::error('Validation fails during cbt exam submission', $validated);
+            throw new AppException('Validation fails, please contact admin');
         }
 
         $answers = $validated['answers'];
@@ -302,35 +294,35 @@ class ExamAttemptService extends BaseService
             //
             // These operations must be implemented for your schema.
 
-            $exam = Exam::select("duration_minutes", 'total_marks')->findOrFail($attempt->exam_id);
+            $exam = Exam::select('duration_minutes', 'total_marks')->findOrFail($attempt->exam_id);
 
             $timeRemainingInSecs = ExamAttempt::timeRemaining($attempt->started_at, ($exam->duration_minutes * 60));
 
             ExamAttemptAnswer::create([
-                "exam_attempt_id"=>$attempt->id, 
-                "content" => json_encode($answers)
+                'exam_attempt_id' => $attempt->id,
+                'content' => json_encode($answers),
             ]);
 
-            if(($timeRemainingInSecs + (intval(env('EXAM_SESSION_GRACE_PERIOD')) * 60)) < 0){
-                $attempt->update(["status" => ExamAttemptEnum::EXPIRED->value]);
+            if (($timeRemainingInSecs + (intval(env('EXAM_SESSION_GRACE_PERIOD')) * 60)) < 0) {
+                $attempt->update(['status' => ExamAttemptEnum::EXPIRED->value]);
                 throw new AppException('This exam has already expired.');
             }
 
-            $answers = array_filter($answers, fn($val) => !!$val);
+            $answers = array_filter($answers, fn ($val) => (bool) $val);
 
-            //mark exam
-            $questionOptions = QuestionOption::select('question_id', 'is_correct', "id")
-                    ->whereIn("id", array_values($answers))
-                    ->get();
-            
+            // mark exam
+            $questionOptions = QuestionOption::select('question_id', 'is_correct', 'id')
+                ->whereIn('id', array_values($answers))
+                ->get();
+
             $score = 0;
 
-            foreach($questionOptions as $option){
-                if(
-                    isset($answers[$option->question_id]) 
-                    && $option->id === $answers[$option->question_id] 
+            foreach ($questionOptions as $option) {
+                if (
+                    isset($answers[$option->question_id])
+                    && $option->id === $answers[$option->question_id]
                     && $option->is_correct
-                ){
+                ) {
                     $score += 1;
                 }
             }
@@ -348,7 +340,8 @@ class ExamAttemptService extends BaseService
         });
     }
 
-    function saveExamQuestionOption(Request $request, string | int $attempt_id, int | string $question_id){
+    public function saveExamQuestionOption(Request $request, string|int $attempt_id, int|string $question_id)
+    {
         $validated = $request->validate(['question_option_id' => ['required', 'uuid']]);
         $this->cacheService->saveAnswer($attempt_id, $question_id, $validated['question_option_id']);
     }

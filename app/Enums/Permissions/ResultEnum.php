@@ -6,7 +6,7 @@ use App\Traits\EnumHelpers;
 
 enum ResultEnum: string
 {
-	use EnumHelpers;
+    use EnumHelpers;
 
     case VIEW_RESULT = 'view results';
     case RELEASE_RESULT = 'release results';

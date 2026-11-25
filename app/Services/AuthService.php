@@ -26,11 +26,11 @@ class AuthService extends BaseService
         $isStaff = User::isAdminOrStaff($user->user_type);
 
         // Lecturers assigned to at least one course get question permissions
-        $teacherAssignment = LecturerCourseAssignment::where('lecturer_id', $user->id)->exists();
+        $hasCourseAssignment = LecturerCourseAssignment::where('lecturer_id', $user->id)->exists();
 
         $permission = UserAuthorization::getCurrentUserPermission($user->id, $isStaff);
 
-        if ($teacherAssignment && ! isset($permission[ModuleEnum::QUESTION->value])) {
+        if ($hasCourseAssignment && ! isset($permission[ModuleEnum::QUESTION->value])) {
             $permission[ModuleEnum::QUESTION->value] = [];
             $permission[ModuleEnum::QUESTION->value][] = QuestionEnum::VIEW_QUESTION->value;
             $permission[ModuleEnum::QUESTION->value][] = QuestionEnum::EDIT_QUESTION->value;

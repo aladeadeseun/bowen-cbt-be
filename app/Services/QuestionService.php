@@ -6,14 +6,13 @@ use App\Enums\ModuleEnum;
 use App\Enums\Permissions\QuestionEnum;
 use App\Exception\AppException;
 use App\Exception\ValidationBagsException;
+use App\Models\Course;
+use App\Models\LecturerCourseAssignment;
 use App\Models\Question;
-use App\Models\SchoolClass;
-use App\Models\Subject;
-use App\Models\TeacherSubjectAssignment;
 use App\Utility\FileUploader;
 use App\Utility\Helper;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class QuestionService extends BaseService
 {
@@ -21,7 +20,7 @@ class QuestionService extends BaseService
         protected Question $question,
         protected QuestionContentHasher $questionContentHasher
     ) {
-        
+
         parent::__construct(
             ...Helper::getPermissionArg(ModuleEnum::QUESTION)
         );
@@ -29,53 +28,49 @@ class QuestionService extends BaseService
         $this->model = $question;
 
         $this->defaultRelations = [
-            'subject:id,name',
+            'course:id,code,title,level_id,semester',
+            'course.level:id,name',
             'creator:id,name',
             'options',
-            'class:id,name'
         ];
     }
 
     private function generateQuestionHash(
-        string|array|null $content, 
-        string | int $subjectId,
-        string | int $classId,
-        string | int | null $id=null,
+        string|array|null $content,
+        string|int $courseId,
+        string|int|null $id = null,
     ): string {
 
         // 2. Generate a SHA-256 hash
         $hash = hash('sha256', $this->questionContentHasher->hash($content));
 
         $query = Question::select('id')
-            ->where("class_id", $classId)
-            ->where('subject_id', $subjectId)
+            ->where('course_id', $courseId)
             ->where('hash', $hash);
 
-        if($id){
-            $query->where('id', "<>", $id);
+        if ($id) {
+            $query->where('id', '<>', $id);
         }
 
-        if($query->limit(1)->first()){
-            //['question_text' => ]
+        if ($query->limit(1)->first()) {
+            // ['question_text' => ]
             $msg = 'This exact question already exists in the question bank.';
-            throw new ValidationBagsException($msg, ["question"=>[$msg]]);
+            throw new ValidationBagsException($msg, ['question' => [$msg]]);
         }
 
         return $hash;
     }
 
-    private function validateInput(Request $request){
-        
-        //dd($request->input('options'));
+    private function validateInput(Request $request)
+    {
+
+        // dd($request->input('options'));
 
         return $request->validate([
-            'subject_id' => [
+            'course_id' => [
                 'required',
-                'exists:subjects,id',
-            ],
-            'class_id' => [
-                'required',
-                'exists:classes,id',
+                'integer',
+                'exists:courses,id',
             ],
             // 'question' => [
             //     'required',
@@ -83,12 +78,11 @@ class QuestionService extends BaseService
             //     'min:3',
             // ],
 
-            //question validation
+            // question validation
             'question' => ['required', 'array'],
             'question.type' => ['required', 'string', 'in:doc'],
             'question.content' => ['nullable', 'array'],
 
-            
             'is_active' => ['boolean'],
 
             // 'options' => [
@@ -107,8 +101,8 @@ class QuestionService extends BaseService
             // 'option_text.type' => ['required', 'string', 'in:doc'],
             // 'option_text.content' => ['nullable', 'array'],
 
-            /* 
-            | SCENARIO B: Uncomment below instead if 'option_text' is an array 
+            /*
+            | SCENARIO B: Uncomment below instead if 'option_text' is an array
             | of multiple choice options (e.g., [Option A, Option B, Option C])
             */
 
@@ -142,65 +136,71 @@ class QuestionService extends BaseService
         ]);
     }
 
-    private function checkIfAssignToMe(string | int $subjectId, string | int $classId, int $myId){
-        //check the subject was assign to the user trying to view the question
-        $wasAssignedToMe = TeacherSubjectAssignment::select("id")
-            ->where("class_id", $classId)
-            ->where("subject_id", $subjectId)
-            ->where("teacher_id", $myId)
-            ->limit(1)->first();
-        
-        if(!$wasAssignedToMe){
+    /**
+     * Lecturers without the global question permission can only work on courses assigned to them,
+     * and only within the abilities granted on that assignment.
+     *
+     * @param  'view'|'create'|'edit'  $ability
+     */
+    private function checkIfAssignToMe(string|int $courseId, int $myId, string $ability = 'view'): void
+    {
+        $query = LecturerCourseAssignment::where('course_id', $courseId)->where('lecturer_id', $myId);
+
+        if ($ability === 'create') {
+            $query->where('can_create_questions', true);
+        } elseif ($ability === 'edit') {
+            $query->where('can_edit_questions', true);
+        }
+
+        if (! $query->exists()) {
             throw new AppException('You are not authorized to access resources.');
         }
     }
 
-    public function paginateQuestions(Request $request) {
+    public function paginateQuestions(Request $request)
+    {
 
         $canView = $this->checkPermission(QuestionEnum::VIEW_QUESTION->value, false);
 
-        $subjectId = Helper::isNumeric($request->input("subject_id"));
-        $classId = Helper::isNumeric($request->input('class_id'));
+        $courseId = Helper::isNumeric($request->input('course_id'));
 
-        if(!$canView){
-            $this->checkIfAssignToMe($subjectId, $classId, $request->user()->id);
+        if (! $canView) {
+            $this->checkIfAssignToMe($courseId, $request->user()->id);
         }
 
         $query = $this->model->with($this->defaultRelations)
-                ->where("subject_id", $subjectId)
-                ->where("class_id", $classId);
+            ->where('course_id', $courseId);
 
-        if($request->filled('date_filter')){
-            $query->where("date_filter", $request->input('date_filter'));
+        if ($request->filled('date_filter')) {
+            $query->where('date_filter', $request->input('date_filter'));
         }
 
         return $query->latest()->paginate($this->getPerPage($request));
     }
 
-    function getDateFilter(int | string $class_id, int | string $subject_id){
-        
-        Helper::isNumeric($class_id);
-        Helper::isNumeric($subject_id);
+    public function getDateFilter(int|string $course_id)
+    {
+        Helper::isNumeric($course_id);
 
-        return $this->model->distinct("date_filter")
-                ->select('date_filter')
-                ->where("class_id", $class_id)
-                ->where('subject_id', $subject_id)
-                ->get();
+        return $this->model->distinct('date_filter')
+            ->select('date_filter')
+            ->where('course_id', $course_id)
+            ->get();
     }
 
-    public function createQuestion(Request $request): void {
+    public function createQuestion(Request $request): void
+    {
 
         $canAdd = $this->checkPermission(QuestionEnum::CREATE_QUESTION->value, false);
 
-        //dd($request->input('options'));
+        // dd($request->input('options'));
 
         $data = $this->validateInput($request);
 
-        //dd($data);
+        // dd($data);
 
-        if(!$canAdd){
-            $this->checkIfAssignToMe($data['subject_id'], $data['class_id'], $request->user()->id);
+        if (! $canAdd) {
+            $this->checkIfAssignToMe($data['course_id'], $request->user()->id, 'create');
         }
 
         $data['creator_id'] = $request->user()->id;
@@ -209,17 +209,13 @@ class QuestionService extends BaseService
 
         unset($data['options']);
 
-        $data['hash'] = $this->generateQuestionHash(
-            $data['question'],
-            $data['subject_id'], 
-            $data['class_id'], 
-        );
+        $data['hash'] = $this->generateQuestionHash($data['question'], $data['course_id']);
 
-        //return $data;
+        // return $data;
 
         DB::transaction(
             function () use ($data, $options) {
-                $data['date_filter'] = date("Y-m-d");
+                $data['date_filter'] = date('Y-m-d');
                 $question = $this->model->create($data);
 
                 if ($options) {
@@ -227,7 +223,7 @@ class QuestionService extends BaseService
                         $options
                     );
                 }
-                //return $question->load($this->defaultRelations);
+                // return $question->load($this->defaultRelations);
             }
         );
     }
@@ -246,8 +242,8 @@ class QuestionService extends BaseService
         ]);
 
         return FileUploader::getFileUploadUrl(FileUploader::doUpload(
-            file:$request->file('image'),
-            dir:config("file_upload.question_upload_dir")
+            file: $request->file('image'),
+            dir: config('file_upload.question_upload_dir')
         ));
     }
 
@@ -260,8 +256,10 @@ class QuestionService extends BaseService
 
         $data = $this->validateInput($request);
 
-        if(!$canEdit){
-            $this->checkIfAssignToMe($data['subject_id'], $data['class_id'], $request->user()->id);
+        if (! $canEdit) {
+            $this->checkIfAssignToMe($data['course_id'], $request->user()->id, 'edit');
+            // a lecturer may not move a question out of a course they are not assigned to edit
+            $this->checkIfAssignToMe($this->model->findOrFail($id)->course_id, $request->user()->id, 'edit');
         }
 
         /** @disregard P1005 */
@@ -271,12 +269,7 @@ class QuestionService extends BaseService
 
         unset($data['options']);
 
-        $data['hash'] = $this->generateQuestionHash(
-            $data['question'], 
-            $data['subject_id'], 
-            $data['class_id'], 
-            $id
-        );
+        $data['hash'] = $this->generateQuestionHash($data['question'], $data['course_id'], $id);
 
         DB::transaction(
             function () use ($id, $data, $options) {
@@ -298,77 +291,67 @@ class QuestionService extends BaseService
         );
     }
 
-    function getClassAndSubject(Request $request, string $from){
-        
-        $canAdd     = false;
-        $canEdit    = false;
-        $canView    = false;
+    /**
+     * Courses the user may pick on the question screens.
+     * Users with the matching global permission see every course; lecturers see only their assigned courses
+     * (for "add"/"edit", only those where the assignment grants that ability).
+     *
+     * @param  'add'|'edit'|'view'  $from
+     */
+    public function getQuestionCourses(Request $request, string $from)
+    {
+        $permission = match ($from) {
+            'add' => QuestionEnum::CREATE_QUESTION->value,
+            'edit' => QuestionEnum::EDIT_QUESTION->value,
+            default => QuestionEnum::VIEW_QUESTION->value,
+        };
 
-        if($from === "add"){
-            $canAdd = $this->checkPermission(QuestionEnum::CREATE_QUESTION->value, false);
-        }
-        else if($from === "edit"){
-            $canEdit = $this->checkPermission(QuestionEnum::EDIT_QUESTION->value, false);
-        }
-        else if($from === "view"){
-            $canView = $this->checkPermission(QuestionEnum::VIEW_QUESTION->value, false);
-        }
+        $query = Course::withoutTrashed()
+            ->select('id', 'code', 'title', 'level_id', 'semester')
+            ->with('level:id,name')
+            ->orderBy('code');
 
-        //TeacherSubjectAssignment::with([])->select() 
-        if(($from === "add" && $canAdd) || ($from === "edit" && $canEdit) || ($from === "view" && $canView)){
-            $subjects = Subject::withoutTrashed()->select("id", "name")->get();
-            $classes = SchoolClass::withoutTrashed()->select("id", "name")->get();
+        if (! $this->checkPermission($permission, false)) {
+            $assignments = LecturerCourseAssignment::where('lecturer_id', $request->user()->id);
 
-            return [
-                "subjects"  => $subjects,
-                "classes"   => $classes
-            ];
-        }
+            if ($from === 'add') {
+                $assignments->where('can_create_questions', true);
+            } elseif ($from === 'edit') {
+                $assignments->where('can_edit_questions', true);
+            }
 
-        $userId = $request->user()->id;
-
-        $assignedSub = TeacherSubjectAssignment::with([
-            "subject:id,name",
-            "class:id,name"
-        ])->where("teacher_id", $userId)->get();
-
-        $output = [
-            "subjects"  => [],
-            "classes"   => []
-        ];
-
-        foreach($assignedSub as $as){
-            $output['subjects'][] = $as->subject;
-            $output['classes'][] = $as->class;
+            $query->whereIn('id', $assignments->select('course_id'));
         }
 
-        return $output;
+        return $query->get();
     }
 
-    function getOneQuestion(Request $request, string $id){
+    public function getOneQuestion(Request $request, string $id)
+    {
 
         $question = $this->model->with($this->defaultRelations)->findOrFail($id);
 
         $canEdit = $this->checkPermission(QuestionEnum::EDIT_QUESTION->value, false);
 
-        if(!$canEdit){
-            $this->checkIfAssignToMe($question->subject_id, $question->class_id, $request->user()->id);
+        if (! $canEdit) {
+            $this->checkIfAssignToMe($question->course_id, $request->user()->id, 'edit');
         }
 
         return $question;
     }
 
-    function toggleQuestion(Request $request, string $id){
+    public function toggleQuestion(Request $request, string $id)
+    {
 
         $question = $this->model->findOrFail($id);
 
         $canEdit = $this->checkPermission(QuestionEnum::EDIT_QUESTION->value, false);
 
-        if(!$canEdit){
-            $this->checkIfAssignToMe($question->subject_id, $question->class_id, $request->user()->id);
+        if (! $canEdit) {
+            $this->checkIfAssignToMe($question->course_id, $request->user()->id, 'edit');
         }
 
-        $question->update(["is_active" => !$question->is_active]);
+        $question->update(['is_active' => ! $question->is_active]);
 
         return $this->model->with($this->defaultRelations)->find($question->id);
     }

@@ -6,7 +6,7 @@ use App\Traits\EnumHelpers;
 
 enum EnrollmentStatusEnum: string
 {
-	use EnumHelpers;
+    use EnumHelpers;
 
     case VIEW_AUDIT_LOG = 'view audit logs';
     case RELEASE_RESULT = 'release results';

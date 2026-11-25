@@ -15,8 +15,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
+use Maatwebsite\Excel\Validators\ValidationException;
+
 class StudentService extends BaseService
 {
+    /** Relations returned with every student so the FE can show department, faculty, level and session. */
+    private const DETAIL_RELATIONS = [
+        'department:id,name,code,faculty_id',
+        'department.faculty:id,name,code',
+        'latestEnrollment.academicSession:id,name',
+        'latestEnrollment.level:id,name,sequence_level',
+    ];
+
     public function __construct(
         protected Student $student
     ) {
@@ -24,42 +34,50 @@ class StudentService extends BaseService
         parent::__construct(
             ...Helper::getPermissionArg(ModuleEnum::STUDENTS)
         );
-        
+
         $this->model = $student;
 
         $this->defaultRelations = [];
     }
 
-    public function paginateStudents(Request $request) {
+    public function paginateStudents(Request $request)
+    {
 
         $this->checkPermission(StudentEnum::VIEW_STUDENT->value);
 
         $query = $this->model
-        ->with([
-            'latestEnrollment.academicSession:id,name',
-            'latestEnrollment.class:id,name',
-        ]);
+            ->with(self::DETAIL_RELATIONS);
 
-        // Filter by Active Enrollment Session & Class
-        $academicSessionId  = Helper::isNumeric($request->input('academic_session_id'), false);
-        $classId            = Helper::isNumeric($request->input('class_id'), false);
+        // Filter by latest enrollment session & level
+        $academicSessionId = Helper::isNumeric($request->input('academic_session_id'), false);
+        $levelId = Helper::isNumeric($request->input('level_id'), false);
 
-        if($academicSessionId || $classId){
-            $query->whereHas('latestEnrollment', function ($q) use ($academicSessionId, $classId) {
+        if ($academicSessionId || $levelId) {
+            $query->whereHas('latestEnrollment', function ($q) use ($academicSessionId, $levelId) {
                 if ($academicSessionId) {
                     $q->where('academic_session_id', $academicSessionId);
                 }
-                if ($classId) {
-                    $q->where('class_id', $classId);
+                if ($levelId) {
+                    $q->where('level_id', $levelId);
                 }
             });
         }
-        
+
+        // Filter by department, or by every department in a faculty
+        $departmentId = Helper::isNumeric($request->input('department_id'), false);
+        $facultyId = Helper::isNumeric($request->input('faculty_id'), false);
+
+        if ($departmentId) {
+            $query->where('department_id', $departmentId);
+        } elseif ($facultyId) {
+            $query->whereHas('department', fn ($q) => $q->where('faculty_id', $facultyId));
+        }
+
         $search = $request->input('search');
 
         if ($search) {
             $query->where(function ($q) use ($search) {
-                $q->where('student_number', 'like', "%{$search}%")
+                $q->where('matric_number', 'like', "%{$search}%")
                     ->orWhere('first_name', 'like', "%{$search}%")
                     ->orWhere('middle_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%");
@@ -74,55 +92,58 @@ class StudentService extends BaseService
     {
         $this->checkPermission(StudentEnum::CREATE_STUDENT->value);
 
+        $this->normaliseMatricNumber($request);
+
         $data = $request->validate([
-            'student_number' => [
+            'matric_number' => [
                 'required',
                 'string',
                 'max:50',
-                'unique:students,student_number',
+                'unique:students,matric_number',
             ],
+            'department_id' => ['required', 'integer', Rule::exists('departments', 'id')->withoutTrashed()],
             'first_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'gender' => ['required', 'in:male,female'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:300'],
-            'class_id' => ["required", 'integer', 'exists:classes,id'],
-            'academic_session_id' => [ 
-                'required', 
-                'exists:academic_sessions,id', 
-                new ActiveCurrentSession
+            'level_id' => ['required', 'integer', Rule::exists('levels', 'id')->withoutTrashed()],
+            'academic_session_id' => [
+                'required',
+                'exists:academic_sessions,id',
+                new ActiveCurrentSession,
             ],
-        ]);
+        ], [], ['department_id' => 'department', 'level_id' => 'level']);
 
-        $data['password'] = Hash::make("123456");
+        $data['password'] = Hash::make('123456');
 
-        //dd($data);
+        // dd($data);
 
-        return DB::transaction(function() use ($data){
+        return DB::transaction(function () use ($data) {
 
             $academicSessionId = $data['academic_session_id'];
-            $classId = $data['class_id'];
+            $levelId = $data['level_id'];
             $student = $this->model->create($data);
 
             $student->enrollments()->create([
-                'academic_session_id'   => $academicSessionId,
-                'class_id'              => $classId,
-                'enrolled_at'           => now(),
+                'academic_session_id' => $academicSessionId,
+                'level_id' => $levelId,
+                'enrolled_at' => now(),
             ]);
 
-            return $student->fresh([
-                'latestEnrollment.academicSession:id,name',
-                'latestEnrollment.class:id,name',
-            ]);
+            return $student->fresh(self::DETAIL_RELATIONS);
         });
     }
 
-    public function updateStudent(int $id, Request $request): Student {
-        
+    public function updateStudent(int $id, Request $request): Student
+    {
+
         $this->checkPermission(StudentEnum::EDIT_STUDENT->value);
 
         $student = $this->model->findOrFail($id);
+
+        $this->normaliseMatricNumber($request);
 
         $data = $request->validate([
             'first_name' => ['sometimes', 'string', 'max:100'],
@@ -132,74 +153,81 @@ class StudentService extends BaseService
             'gender' => ['sometimes', 'in:male,female'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string'],
-            'student_number' => [
+            'matric_number' => [
                 'sometimes',
                 'string',
                 'max:50',
-                Rule::unique("students", "student_number")->ignore($student->id)
+                Rule::unique('students', 'matric_number')->ignore($student->id),
             ],
-        ]);
+            'department_id' => ['sometimes', 'integer', Rule::exists('departments', 'id')->withoutTrashed()],
+        ], [], ['department_id' => 'department']);
 
         $student->update($data);
 
         return $student->fresh([
+            'department:id,name,code,faculty_id',
+            'department.faculty:id,name,code',
             'latestEnrollment.academicSession:id,name',
-            'latestEnrollment.class:id,name',
+            'latestEnrollment.level:id,name,sequence_level',
         ]);
     }
 
-    public function getCurrentEnrollment(int $studentId) {
+    public function getCurrentEnrollment(int $studentId)
+    {
         return $this->model
             ->findOrFail($studentId)
             ->enrollments()
             ->where('status', 'active')
             ->with([
                 'academicSession',
-                'schoolClass',
-                'subjects',
+                'level',
+                'courses',
             ])
             ->latest('enrolled_at')
             ->first();
     }
 
-    function importStudent(Request $request){
+    public function importStudent(Request $request)
+    {
 
         $this->checkPermission(StudentEnum::UPLOAD_STUDENT->value);
 
         $request->validate([
-            'file'                => ['required', 'file', 'mimes:xlsx,csv,xls'],
-            'academic_session_id' => [ 
-                'required', 
-                'exists:academic_sessions,id', 
-                new ActiveCurrentSession
+            'file' => ['required', 'file', 'mimes:xlsx,csv,xls'],
+            'academic_session_id' => [
+                'required',
+                'exists:academic_sessions,id',
+                new ActiveCurrentSession,
             ],
-            'class_id'            => ['required', 'exists:classes,id'],
-        ]);
+            'level_id' => ['required', Rule::exists('levels', 'id')->withoutTrashed()],
+            'department_id' => ['required', Rule::exists('departments', 'id')->withoutTrashed()],
+        ], [], ['department_id' => 'department', 'level_id' => 'level']);
 
         $studentImport = new StudentsImport(
-            $request->input('academic_session_id'),
-            $request->input('class_id')
+            (int) $request->input('academic_session_id'),
+            (int) $request->input('level_id'),
+            (int) $request->input('department_id')
         );
 
         try {
             Excel::import($studentImport, $request->file('file'));
 
             return $this->model
-                ->with([
-                    'latestEnrollment.academicSession:id,name',
-                    'latestEnrollment.class:id,name',
-                ])->whereIn("id", $studentImport->getStudentIdArray())->get();
+                ->with(self::DETAIL_RELATIONS)
+                ->whereIn('id', $studentImport->getStudentIdArray())->get();
 
-        } catch (\Maatwebsite\Excel\Validators\ValidationException $e) {
+        } catch (ValidationException $e) {
             // Catches spreadsheet row-level validation errors
             $failures = $e->failures();
-            
+
             $errors = [];
             $index = 0;
             foreach ($failures as $failure) {
-                $errors["row".($index++)] = ["Row {$failure->row()} (" . implode(', ', $failure->errors()) . ")"];
+                $errors['row'.($index++)] = ["Row {$failure->row()} (".implode(', ', $failure->errors()).')'];
 
-                if($index > 10) break;
+                if ($index > 10) {
+                    break;
+                }
             }
 
             // return response()->json([
@@ -208,8 +236,8 @@ class StudentService extends BaseService
             // ], 422);
 
             throw new ImportException(
-                //msg:"Import completed with errors. {$import->importedCount} row(s) imported, " . count($import->errors) . ' row(s) failed.',
-                msg:'The Excel file contains validation errors.',
+                // msg:"Import completed with errors. {$import->importedCount} row(s) imported, " . count($import->errors) . ' row(s) failed.',
+                msg: 'The Excel file contains validation errors.',
                 errors: $errors,
                 importedCount: $studentImport->getImportCount()
             );
@@ -222,6 +250,17 @@ class StudentService extends BaseService
     public function downloadTemplate()
     {
         $this->checkPermission(StudentEnum::UPLOAD_STUDENT->value);
-        return Excel::download(new StudentsTemplateExport(), 'student_import_template.xlsx');
+
+        return Excel::download(new StudentsTemplateExport, 'student_import_template.xlsx');
+    }
+
+    /**
+     * Matric numbers are stored uppercase without surrounding spaces, e.g. "mmu/24/001 " becomes "MMU/24/001".
+     */
+    private function normaliseMatricNumber(Request $request): void
+    {
+        if ($request->filled('matric_number')) {
+            $request->merge(['matric_number' => Helper::convertToUpperCase($request->input('matric_number'))]);
+        }
     }
 }

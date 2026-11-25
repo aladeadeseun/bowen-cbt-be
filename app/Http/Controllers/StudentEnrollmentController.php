@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Services\StudentEnrollmentService;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
@@ -13,32 +12,36 @@ class StudentEnrollmentController extends Controller
         protected StudentEnrollmentService $service
     ) {}
 
-    function reAssignStudent(Request $request){
+    public function reAssignStudent(Request $request)
+    {
 
         return ApiResponse::success(
             $this->service->reassignStudents($request),
-            'Students successfully reassigned to the new class/session.',
+            'Students successfully reassigned to the new level.',
             200
         );
     }
 
-    function getStudentForReAssignment(Request $request, int | string $class_id){
+    public function getStudentForReAssignment(Request $request, int|string $level_id)
+    {
         return ApiResponse::success(
-            $this->service->getStudentForReAssignment($request, $class_id),
-            "Student re-assignment successfully."
+            $this->service->getStudentForReAssignment($request, $level_id),
+            'Student re-assignment successfully.'
         );
     }
 
-    function getStudentEnrollment(Request $request, string | int $class_id){
+    public function getStudentEnrollment(Request $request, string|int $level_id)
+    {
         return ApiResponse::success(
-            $this->service->getEnrollments($request, $class_id),
-            "Student successfully retrieved."
+            $this->service->getEnrollments($request, $level_id),
+            'Student successfully retrieved.'
         );
     }
 
-    function changeStatus(Request $request, string | int $class_id){
+    public function changeStatus(Request $request, string|int $level_id)
+    {
         //
-        $this->service->changeStatus($request, $class_id);
+        $this->service->changeStatus($request, $level_id);
 
         return ApiResponse::success(
             null,
@@ -47,27 +50,30 @@ class StudentEnrollmentController extends Controller
         );
     }
 
-    function reversePromotion(Request $request, string $current_enrollment_id){
+    public function reversePromotion(Request $request, string $current_enrollment_id)
+    {
         $this->service->reversePromotion($request, $current_enrollment_id);
 
         return ApiResponse::success(
             null,
-            'Promotion successfully reversed. Student has been moved back to their previous class.',
+            'Promotion successfully reversed. Student has been moved back to their previous level.',
             200
         );
     }
 
-    function getStudentForPromotion(Request $request, string | int $class_id){
+    public function getStudentForPromotion(Request $request, string|int $level_id)
+    {
         return ApiResponse::success(
-            $this->service->getStudentForPromotion($class_id),
-            "Student retrieved for promotion successfully."
+            $this->service->getStudentForPromotion($request, $level_id),
+            'Student retrieved for promotion successfully.'
         );
     }
 
-    function promoteStudents(Request $request, string $next_class_id){
+    public function promoteStudents(Request $request, string $next_level_id)
+    {
         return ApiResponse::success(
-            $this->service->promoteStudents($request, $next_class_id),
-            "Students promoted successfully!"
+            $this->service->promoteStudents($request, $next_level_id),
+            'Students promoted successfully!'
         );
     }
 }

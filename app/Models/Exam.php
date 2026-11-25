@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\StudentEnrollmentEnum;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -45,6 +47,17 @@ class Exam extends Model
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class);
+    }
+
+    /**
+     * Enrollments eligible for this exam: active in the exam's session and added to the exam's course.
+     */
+    public function eligibleEnrollments(): Builder
+    {
+        return StudentEnrollment::query()
+            ->where('academic_session_id', $this->academic_session_id)
+            ->where('status', StudentEnrollmentEnum::ACTIVE->value)
+            ->whereHas('courses', fn (Builder $q) => $q->where('courses.id', $this->course_id));
     }
 
     public function questions(): BelongsToMany

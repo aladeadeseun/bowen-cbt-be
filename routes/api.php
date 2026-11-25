@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicSessionController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CourseController;
+use App\Http\Controllers\CourseStudentController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ExamAccessLogController;
 use App\Http\Controllers\ExamAttemptController;
@@ -11,14 +12,13 @@ use App\Http\Controllers\ExamCredentialController;
 use App\Http\Controllers\ExamIpRuleController;
 use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\FacultyController;
+use App\Http\Controllers\LecturerCourseAssignmentController;
 use App\Http\Controllers\LevelController;
 use App\Http\Controllers\QuestionController;
 use App\Http\Controllers\ServeUploadedFileController;
 use App\Http\Controllers\StudentAuthController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentEnrollmentController;
-use App\Http\Controllers\StudentSubjectController;
-use App\Http\Controllers\TeacherSubjectAssignmentController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -107,7 +107,7 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
         );
 
         Route::get(
-            'students/{class_id}/enrollments/re-assign',
+            'students/{level_id}/enrollments/re-assign',
             [StudentEnrollmentController::class, 'getStudentForReAssignment']
         );
 
@@ -117,71 +117,45 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
         );
 
         Route::get(
-            'students/{class_id}/enrollments/promotions',
+            'students/{level_id}/enrollments/promotions',
             [StudentEnrollmentController::class, 'getStudentForPromotion']
         );
 
         Route::patch(
-            'students/{next_class_id}/enrollments/promotions',
+            'students/{next_level_id}/enrollments/promotions',
             [StudentEnrollmentController::class, 'promoteStudents']
         );
 
         // getStudentForReAssignment
 
         Route::patch(
-            'students/{next_class_id}/enrollments/promotions',
+            'students/{next_level_id}/enrollments/promotions',
             [StudentEnrollmentController::class, 'promoteStudents']
         );
 
         //
         Route::get(
-            'students/{class_id}/enrollments',
+            'students/{level_id}/enrollments',
             [StudentEnrollmentController::class, 'getStudentEnrollment']
         );
 
         // changeStatus
         Route::patch(
-            'students/{class_id}/enrollments',
+            'students/{level_id}/enrollments',
             [StudentEnrollmentController::class, 'changeStatus']
             //
         );
 
+        Route::get('courses/{course}/students/candidates', [CourseStudentController::class, 'candidates']);
+        Route::get('courses/{course}/students', [CourseStudentController::class, 'index']);
+        Route::post('courses/{course}/students', [CourseStudentController::class, 'store']);
+        Route::delete('courses/{course}/students', [CourseStudentController::class, 'destroy']);
         Route::apiResource('courses', CourseController::class);
 
-        // Route::apiResource(
-        //     'student-subjects',
-        //     StudentSubjectController::class
-        // );
-
-        Route::get(
-            'student-subjects',
-            [StudentSubjectController::class, 'studentSubject']
-        );
-
-        Route::post(
-            'student-subjects',
-            [StudentSubjectController::class, 'assignSubjectToStudent']
-        );
-
-        Route::delete(
-            'student-subjects/{id}',
-            [StudentSubjectController::class, 'deleteSubjectAssignToStudent']
-        );
-
-        Route::get(
-            'teacher-subject-assignments',
-            [TeacherSubjectAssignmentController::class, 'index']
-        );
-
-        Route::post(
-            'teacher-subject-assignments',
-            [TeacherSubjectAssignmentController::class, 'assignTeacher']
-        );
-
-        Route::get(
-            'teacher-subject-assignments/staff-teacher',
-            [TeacherSubjectAssignmentController::class, 'getAllStaffTeacher']
-        );
+        Route::get('lecturer-course-assignments/lecturers', [LecturerCourseAssignmentController::class, 'lecturers']);
+        Route::get('lecturer-course-assignments', [LecturerCourseAssignmentController::class, 'index']);
+        Route::post('lecturer-course-assignments', [LecturerCourseAssignmentController::class, 'store']);
+        Route::delete('lecturer-course-assignments/{id}', [LecturerCourseAssignmentController::class, 'destroy']);
 
         Route::apiResource(
             'questions',
@@ -195,13 +169,13 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
 
         // getDateFilter
         Route::get(
-            'questions/date-filters/{class_id}/{subject_id}',
+            'questions/date-filters/{course_id}',
             [QuestionController::class, 'getDateFilter']
         );
 
         Route::get(
-            'questions/subject-class/{from}',
-            [QuestionController::class, 'getClassAndSubject']
+            'questions/courses/{from}',
+            [QuestionController::class, 'getQuestionCourses']
         );
 
         Route::get(
@@ -320,11 +294,8 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
 
         // End Admin Route
 
-        // Teacher Route
-        Route::get(
-            'teachers/subjects',
-            [TeacherSubjectAssignmentController::class, 'mySubjects']
-        );
+        // Lecturer Route
+        Route::get('lecturers/courses', [LecturerCourseAssignmentController::class, 'myCourses']);
 
         // Route::get(
         //     'questions',
@@ -354,7 +325,7 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
         //
         Route::patch('users/{id}/reset-password', [UserController::class, 'resetUserPassword']);
 
-        // End Teacher Route
+        // End Lecturer Route
     }); // end middleware
     // Admin Staff API
 });

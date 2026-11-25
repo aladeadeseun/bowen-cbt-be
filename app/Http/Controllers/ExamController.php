@@ -20,8 +20,6 @@ class ExamController extends Controller
 
     function store(Request $request){
         //academic_session_id
-        //class_id
-        //subject_id
         
         //instructions
         //duration_minutes

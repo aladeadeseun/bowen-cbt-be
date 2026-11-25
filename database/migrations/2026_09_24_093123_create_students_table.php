@@ -11,8 +11,8 @@ return new class extends Migration
         Schema::create('students', function (Blueprint $table) {
             $table->id();
 
-            // this is admission number
-            $table->string('student_number')->unique();
+            // matric number, used by students to log in
+            $table->string('matric_number')->unique();
 
             $table->foreignId('department_id')->constrained();
 

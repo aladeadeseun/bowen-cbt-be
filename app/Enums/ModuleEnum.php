@@ -12,7 +12,7 @@ enum ModuleEnum: string
 
     case NONE = '';
     case STUDENTS = 'Students';
-    case TEACHER = 'Teachers';
+    case LECTURER = 'Lecturers';
     case FACULTY = 'Faculties';
     case DEPARTMENT = 'Departments';
     case LEVEL = 'Levels';

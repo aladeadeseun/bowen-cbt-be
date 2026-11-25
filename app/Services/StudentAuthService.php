@@ -37,7 +37,7 @@ class StudentAuthService
         }
 
         $student = Student::select()
-            ->where('student_number', $validated['matricNumber'])
+            ->where('matric_number', $validated['matricNumber'])
             ->limit(1)->first();
 
         if (! $student) {
@@ -75,6 +75,7 @@ class StudentAuthService
         $student = $request->user();
 
         $studentEnrollment = StudentEnrollment::select()
+            ->where('student_id', $student->id)
             ->where('status', StudentEnrollmentEnum::ACTIVE->value)
             ->latest()->first();
 
@@ -84,15 +85,14 @@ class StudentAuthService
             $now = now();
 
             // select available exam
+            // exams for the courses this enrollment has been added to
             $availableExams = Exam::select(
                 'id', 'ends_at',
                 'starts_at',
-                'class_id',
-                'subject_id',
+                'course_id',
                 'academic_session_id'
             )
-                ->where('exams.class_id', $studentEnrollment->class_id)
-                // ->where("exams.subject_id", $studentEnrollment->subject_id)
+                ->whereIn('course_id', $studentEnrollment->courses()->select('courses.id'))
                 ->where('academic_session_id', $studentEnrollment->academic_session_id)
                 ->where('starts_at', '<=', $now)
                 ->where('ends_at', '>=', $now)
@@ -118,8 +118,8 @@ class StudentAuthService
                 if (count($examIds) > 0) {
                     $exams = Exam::with([
                         'academicSession:id,name',
-                        'class:id,name',
-                        'subject:id,name',
+                        'course:id,code,title,level_id,semester',
+                        'course.level:id,name',
                         'examType:id,name',
                     ])->whereIn('id', array_keys($examIds))->get();
                 }

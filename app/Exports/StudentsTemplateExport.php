@@ -13,7 +13,7 @@ class StudentsTemplateExport implements FromArray, WithHeadings
     public function headings(): array
     {
         return [
-            'student_number',
+            'matric_number',
             'first_name',
             'middle_name',
             'last_name',

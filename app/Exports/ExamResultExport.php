@@ -27,7 +27,7 @@ class ExamResultExport implements WithHeadings, WithMapping, FromCollection
     {
         return [
             'S/N',
-            'Admission number',
+            'Matric number',
             'Full Name',
             'Gender',
             'Score',
@@ -59,7 +59,7 @@ class ExamResultExport implements WithHeadings, WithMapping, FromCollection
 
         return [
             $index, // S/N
-            $student->student_number,
+            $student->matric_number,
             $student->last_name . ($student->middlename ? (" ".$student->middlename) : " "). $student->first_name,
             $student->gender,
             $score,

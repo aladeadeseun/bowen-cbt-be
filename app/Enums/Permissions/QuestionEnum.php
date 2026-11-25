@@ -6,11 +6,11 @@ use App\Traits\EnumHelpers;
 
 enum QuestionEnum: string
 {
-	use EnumHelpers;
+    use EnumHelpers;
 
     case VIEW_QUESTION = 'view questions';
     case CREATE_QUESTION = 'create questions';
     case EDIT_QUESTION = 'edit questions';
     case DELETE_QUESTION = 'delete questions';
-    case UPLOAD_IMAGE="upload image";
+    case UPLOAD_IMAGE = 'upload image';
 }

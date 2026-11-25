@@ -88,8 +88,8 @@ class ExamTypeService extends BaseService
     function deleteExamType(string | int $id): void{
         $this->checkPermission(ExamTypeEnum::DELETE_EXAM_TYPE->value);
 
-        $schoolClass = $this->model->findOrFail($id);
+        $examType = $this->model->findOrFail($id);
 
-        $schoolClass->delete();
+        $examType->delete();
     }
 }

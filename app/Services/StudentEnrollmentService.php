@@ -3,15 +3,15 @@
 namespace App\Services;
 
 use App\Enums\ModuleEnum;
-use App\Enums\Permissions\EnrollmentStatusEnum;
 use App\Enums\Permissions\StudentEnum;
 use App\Enums\StudentEnrollmentEnum;
 use App\Exception\AppException;
 use App\Exception\ValidationBagsException;
 use App\Models\AcademicSession;
-use App\Models\SchoolClass;
+use App\Models\Level;
 use App\Models\StudentEnrollment;
 use App\Utility\Helper;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -29,17 +29,46 @@ class StudentEnrollmentService extends BaseService
         $this->defaultRelations = [];
     }
 
-    public function getEnrollments(Request $request, string | int $class_id) {
+    /** Relations returned with every enrollment row. */
+    private const LIST_RELATIONS = [
+        'student:id,first_name,last_name,middle_name,matric_number,photo,department_id',
+        'student.department:id,name,code',
+        'academicSession:id,name',
+        'level:id,name,sequence_level',
+    ];
 
+    /**
+     * Optional `department_id` query filter, applied through the student's department.
+     */
+    private function filterByDepartment(Builder $query, Request $request): Builder
+    {
+        $departmentId = Helper::isNumeric($request->input('department_id'), false);
+
+        if ($departmentId) {
+            $query->whereHas('student', fn (Builder $q) => $q->where('department_id', $departmentId));
+        }
+
+        return $query;
+    }
+
+    /**
+     * The last level a student can be promoted to (e.g. 600 Level for MBBS).
+     */
+    private function highestLevelSequence(): int
+    {
+        return (int) Level::withoutTrashed()->max('sequence_level');
+    }
+
+    public function getEnrollments(Request $request, string|int $level_id)
+    {
         $this->checkPermission(StudentEnum::CHANGE_STATUS->value);
 
-        return $this->model->with([
-            "student:id,first_name,last_name,middle_name,student_number,photo",
-            "academicSession:id,name",
-            "class:id,name"
-        ])
-            ->select("id", "student_id", "class_id", "academic_session_id", "status")
-            ->where("class_id", $class_id)->get();
+        $query = $this->model->newQuery()
+            ->with(self::LIST_RELATIONS)
+            ->select('id', 'student_id', 'level_id', 'academic_session_id', 'status')
+            ->where('level_id', $level_id);
+
+        return $this->filterByDepartment($query, $request)->get();
     }
 
     public function reassignStudents(Request $request)
@@ -47,56 +76,50 @@ class StudentEnrollmentService extends BaseService
         $this->checkPermission(StudentEnum::REASSIGN_STUDENT->value);
 
         $validated = $request->validate([
-            'enrollment_ids'        => 'required|array',
-            'enrollment_ids.*'      => 'exists:student_enrollments,id',
-            'class_id'              => 'required|integer|exists:classes,id',
-        ]);
+            'enrollment_ids' => 'required|array',
+            'enrollment_ids.*' => 'exists:student_enrollments,id',
+            'level_id' => ['required', 'integer', Rule::exists('levels', 'id')->withoutTrashed()],
+        ], [], ['level_id' => 'level']);
 
-        if ($request->filled('class_id')) {
-            $updateData['class_id'] = $request->class_id;
-        }
+        $updateData = ['level_id' => $validated['level_id']];
 
-        if (empty($updateData)) {
-            throw new AppException('No changes specified.');
-        }
-
-        //Only re-assign recently uploaded student
-        StudentEnrollment::whereIn("id", $validated['enrollment_ids'])
-            ->whereNull("promoted_from_enrollment_id")
+        // Only re-assign recently uploaded student
+        StudentEnrollment::whereIn('id', $validated['enrollment_ids'])
+            ->whereNull('promoted_from_enrollment_id')
             ->update($updateData);
-        
-        return StudentEnrollment::select("id")
-            ->whereIn("id", $validated['enrollment_ids'])
-            ->where('class_id',$validated['class_id'])
+
+        return StudentEnrollment::select('id')
+            ->whereIn('id', $validated['enrollment_ids'])
+            ->where('level_id', $validated['level_id'])
             ->get();
     }
 
-    public function changeStatus(Request $request, string | int $class_id)
+    public function changeStatus(Request $request, string|int $level_id)
     {
-        $class = SchoolClass::findOrFail($class_id);
+        $level = Level::findOrFail($level_id);
 
         $this->checkPermission(StudentEnum::CHANGE_STATUS->value);
 
         $validated = $request->validate([
-            'enrollment_ids'    => 'required|array',
-            'enrollment_ids.*'  => 'exists:student_enrollments,id',
-            "status"            => [
-                                    "bail", 
-                                    "required", 
-                                    "in:active,withdrawn,graduated,transferred"
-                                ]
+            'enrollment_ids' => 'required|array',
+            'enrollment_ids.*' => 'exists:student_enrollments,id',
+            'status' => [
+                'bail',
+                'required',
+                'in:active,withdrawn,graduated,transferred',
+            ],
         ]);
 
-        if($validated['status'] === StudentEnrollmentEnum::PROMOTED){
-            throw new AppException("You are not permitted to change to this status.");
+        if ($validated['status'] === StudentEnrollmentEnum::PROMOTED) {
+            throw new AppException('You are not permitted to change to this status.');
         }
         // Perform bulk update efficiently
-        StudentEnrollment::whereIn("id", $validated['enrollment_ids'])
-            ->where("class_id", $class->id)
-            ->update(["status" => $validated['status']]);
+        StudentEnrollment::whereIn('id', $validated['enrollment_ids'])
+            ->where('level_id', $level->id)
+            ->update(['status' => $validated['status']]);
     }
 
-    public function reversePromotion(Request $request, int | string $currentEnrollmentId)
+    public function reversePromotion(Request $request, int|string $currentEnrollmentId)
     {
         $this->checkPermission(StudentEnum::WITHDRAWN_PROMOTION->value);
 
@@ -107,7 +130,7 @@ class StudentEnrollmentService extends BaseService
             $currentEnrollment = StudentEnrollment::findOrFail($currentEnrollmentId);
 
             // Safety check: ensure this record actually came from a promotion
-            if (!$currentEnrollment->promoted_from_enrollment_id) {
+            if (! $currentEnrollment->promoted_from_enrollment_id) {
                 throw new AppException(
                     "This student's enrollment was not a result of a promotion, so it cannot be reversed this way."
                 );
@@ -118,168 +141,177 @@ class StudentEnrollmentService extends BaseService
 
             // 3. Reactivate the previous enrollment
             $previousEnrollment->update([
-                'status' => StudentEnrollmentEnum::ACTIVE->value
+                'status' => StudentEnrollmentEnum::ACTIVE->value,
             ]);
 
-
             // 4. Delete the erroneous promotion record
-            // (Note: Use delete() if no CBT exams/scores have been tied to this new session yet. 
+            // (Note: Use delete() if no CBT exams/scores have been tied to this new session yet.
             // If exams have been written, consider setting status to 'cancelled' instead of deleting).
-            //$currentEnrollment->delete();
+            // $currentEnrollment->delete();
             $currentEnrollment->update([
-                'status' => StudentEnrollmentEnum::CANCELLED->value
+                'status' => StudentEnrollmentEnum::CANCELLED->value,
             ]);
         });
     }
 
-    public function promoteStudents(Request $request, string | int $next_class_id)
+    public function promoteStudents(Request $request, string|int $next_level_id)
     {
         $this->checkPermission(StudentEnum::PROMOTE_STUDENT->value);
 
-        //I use scope here, the definition is in the Academic Session
-        //$currentAcadSession = AcademicSession::select()->current()->first();
+        // I use scope here, the definition is in the Academic Session
+        // $currentAcadSession = AcademicSession::select()->current()->first();
 
         // 1. Automatically fetch the current active academic session
         $currentAcadSession = AcademicSession::getCurrentAcademicSession(true);
 
-        $request->merge(["next_class_id" => $next_class_id]);
+        $request->merge(['next_level_id' => $next_level_id]);
 
-        // Expecting an array of student IDs, the target class, and target session
+        // Expecting an array of enrollment IDs and the target level
         $validated = $request->validate([
-            "next_class_id" => [
-                "required",
+            'next_level_id' => [
+                'required',
                 'numeric',
-                Rule::exists("classes", "id")->withoutTrashed()
+                Rule::exists('levels', 'id')->withoutTrashed(),
             ],
-            //'student_ids' => 'required|array',
-            'enrollment_ids'    => 'required|array',
-            'enrollment_ids.*'  => 'numeric|exists:student_enrollments,id',
+            // 'student_ids' => 'required|array',
+            'enrollment_ids' => 'required|array',
+            'enrollment_ids.*' => 'numeric|exists:student_enrollments,id',
         ]);
 
-        $currentSession = explode("/", $currentAcadSession->name);
+        $currentSession = explode('/', $currentAcadSession->name);
 
-        if(
-            count($currentSession) !== 2 
-            || !is_numeric($currentSession[0]) 
-            || !is_numeric($currentSession[1])
+        if (
+            count($currentSession) !== 2
+            || ! is_numeric($currentSession[0])
+            || ! is_numeric($currentSession[1])
             || ((intval($currentSession[1] - intval($currentSession[0]))) !== 1)
-        ){
-            throw new AppException("Invalid current session ". $currentAcadSession->name);
+        ) {
+            throw new AppException('Invalid current session '.$currentAcadSession->name);
         }
 
         $currentSession = intval($currentSession[1]);
 
-        $nextClass = SchoolClass::withoutTrashed()
-                        ->select("id", "name", 'sequence_level')
-                        ->where("id", $validated['next_class_id'])
-                        ->limit(1)->first();
+        $nextLevel = Level::withoutTrashed()
+            ->select('id', 'name', 'sequence_level')
+            ->findOrFail($validated['next_level_id']);
 
-        //get all enrollment and group by current accademic session and class_id
+        $highestSequence = $this->highestLevelSequence();
+
+        // get all enrollment and group by current academic session and level
         $enrollments = StudentEnrollment::with([
-                            "student:id,first_name,last_name",
-                            "class:id,sequence_level,name",
-                            "academicSession:id,name"
-                        ])
-                        ->whereIn("id", $validated['enrollment_ids'])
-                        ->get();
+            'student:id,first_name,last_name',
+            'level:id,sequence_level,name',
+            'academicSession:id,name',
+        ])
+            ->whereIn('id', $validated['enrollment_ids'])
+            ->get();
         $errors = [];
 
         $mapper = [];
 
-        foreach($enrollments as $e){
+        foreach ($enrollments as $e) {
 
-            //limit error count to 10
-            if(count($errors) > 10) break;
+            // limit error count to 10
+            if (count($errors) > 10) {
+                break;
+            }
 
-            if(!$e->student){
+            if (! $e->student) {
                 $errors[$e->id] = (
-                    "Student not found"
+                    'Student not found'
                 );
+
                 continue;
             }
 
-            $stdName = $e->student->last_name ?? "Unknown"
-                    ." ".$e->student->first_name ?? "Unknown";
+            $stdName = ($e->student->last_name ?? 'Unknown').' '.($e->student->first_name ?? 'Unknown');
 
-            //dd($e->status, StudentEnrollmentEnum::ACTIVE->value);
+            // dd($e->status, StudentEnrollmentEnum::ACTIVE->value);
 
-            if($e->status !== StudentEnrollmentEnum::ACTIVE->value){
+            if ($e->status !== StudentEnrollmentEnum::ACTIVE->value) {
                 $errors[$e->id] = ([
-                    "{$stdName} status is ".$e->status. ". Only active student enrollment can be promoted."
+                    "{$stdName} status is ".$e->status.'. Only active student enrollment can be promoted.',
                 ]);
+
                 continue;
             }
-            if(!$e->class){
+            if (! $e->level) {
                 $errors[$e->id] = [
-                    $stdName." current class cannot be determined."
+                    $stdName.' current level cannot be determined.',
                 ];
+
                 continue;
             }
-            if($e->class->sequence_level >= 6){
+            if ($e->level->sequence_level >= $highestSequence) {
                 $errors[$e->id] = [
-                    $stdName." is already in ".$e->class->name." cannot be promoted again."
+                    $stdName.' is already in '.$e->level->name.', the final level, and cannot be promoted. Change the status to graduated instead.',
                 ];
+
                 continue;
             }
-            if(($e->class->sequence_level + 1) !== $nextClass->sequence_level){
+            if (($e->level->sequence_level + 1) !== $nextLevel->sequence_level) {
                 $errors[$e->id] = [
-                    $stdName." cannot be promoted to a class two level above the current level"
+                    $stdName.' can only be promoted to the level directly above '.$e->level->name.'.',
                 ];
+
                 continue;
             }
 
-            if(!$e->academicSession){
+            if (! $e->academicSession) {
                 $errors[$e->id] = [
-                    "cannot find current admission session for {$stdName}"
+                    "cannot find current admission session for {$stdName}",
                 ];
+
                 continue;
             }
 
-            $years = explode("/", $e->academicSession->name);
+            $years = explode('/', $e->academicSession->name);
 
-            if(
-                count($years) !== 2 
-                || !is_numeric($years[0]) 
-                || !is_numeric($years[1])
-                || ((intval($years[1] - intval($years[0]))) !== 1)  
-            ){
+            if (
+                count($years) !== 2
+                || ! is_numeric($years[0])
+                || ! is_numeric($years[1])
+                || ((intval($years[1] - intval($years[0]))) !== 1)
+            ) {
                 $errors[$e->id] = [
-                    "{$stdName} has an invalid current session ".$e->academicSession->name
+                    "{$stdName} has an invalid current session ".$e->academicSession->name,
                 ];
+
                 continue;
             }
 
-            if($currentSession <= intval($years[1])){
+            if ($currentSession <= intval($years[1])) {
                 $errors[$e->id] = [
-                    "You cannot promote {$stdName} to the same session."
+                    "You cannot promote {$stdName} to the same session.",
                 ];
+
                 continue;
             }
             $mapper[$e->id] = $e->student->id;
-        }//end foreach
+        }// end foreach
 
-        if(count($errors) > 0){
-            throw new ValidationBagsException("Promotion errors", $errors);
+        if (count($errors) > 0) {
+            throw new ValidationBagsException('Promotion errors', $errors);
         }
 
         $currentAcademicSessionId = $currentAcadSession->id;
-        $nextClassId = $nextClass->id;
-        
-        DB::transaction(function () use ($mapper, $currentAcademicSessionId, $nextClassId) {
+        $nextLevelId = $nextLevel->id;
+
+        DB::transaction(function () use ($mapper, $currentAcademicSessionId, $nextLevelId) {
             foreach ($mapper as $enrollmentId => $studentId) {
-                
+
                 // Mark old enrollment as promoted
-                StudentEnrollment::where("id", $enrollmentId)
-                    ->update(["status" => StudentEnrollmentEnum::PROMOTED]);
+                StudentEnrollment::where('id', $enrollmentId)
+                    ->update(['status' => StudentEnrollmentEnum::PROMOTED]);
 
                 // Create new enrollment record
                 StudentEnrollment::create([
-                    'student_id'                  => $studentId,
-                    'academic_session_id'         => $currentAcademicSessionId,
-                    'class_id'                    => $nextClassId, // or new class ID
-                    'status'                      => 'active',
-                    'promoted_from_enrollment_id' => $currentAcademicSessionId,
-                    'enrolled_at'                 => now(),
+                    'student_id' => $studentId,
+                    'academic_session_id' => $currentAcademicSessionId,
+                    'level_id' => $nextLevelId,
+                    'status' => 'active',
+                    'promoted_from_enrollment_id' => $enrollmentId,
+                    'enrolled_at' => now(),
                 ]);
             }
         });
@@ -287,53 +319,46 @@ class StudentEnrollmentService extends BaseService
         return array_keys($mapper);
     }
 
-    function getStudentForPromotion(string | int $class_id){
-
+    public function getStudentForPromotion(Request $request, string|int $level_id): array
+    {
         $this->checkPermission(StudentEnum::PROMOTE_STUDENT->value);
 
-        $class = SchoolClass::findOrFail($class_id);
+        $level = Level::findOrFail($level_id);
 
-        $nextClassSequence = $class->sequence_level + 1;
+        $query = StudentEnrollment::query()
+            ->with(self::LIST_RELATIONS)
+            ->select('id', 'student_id', 'level_id', 'academic_session_id', 'promoted_from_enrollment_id')
+            ->where('level_id', $level->id)
+            ->where('status', StudentEnrollmentEnum::ACTIVE);
 
         return [
-            "enrollments" => StudentEnrollment::with([
-                                "student:id,first_name,last_name,middle_name,student_number,photo",
-                                "academicSession:id,name",
-                                "class:id,name"
-                            ])
-                            ->select("id", "student_id", "class_id", "academic_session_id", "promoted_from_enrollment_id")
-                            ->where("class_id", $class_id)
-                            ->where("status", StudentEnrollmentEnum::ACTIVE)
-                            ->get(),
-            "nextClass" => (
-                $nextClassSequence >= 6 
-                ? [] 
-                : SchoolClass::select("id", "name")
-                    ->where("sequence_level", $nextClassSequence)
-                    ->withoutTrashed()
-                    ->get()
-            )
+            'enrollments' => $this->filterByDepartment($query, $request)->get(),
+            // empty when the level is the final level
+            'nextLevel' => Level::select('id', 'name')
+                ->where('sequence_level', $level->sequence_level + 1)
+                ->withoutTrashed()
+                ->get(),
         ];
     }
 
-    function getStudentForReAssignment(Request $request, string | int $class_id){
-
+    public function getStudentForReAssignment(Request $request, string|int $level_id)
+    {
         $this->checkPermission(StudentEnum::REASSIGN_STUDENT->value);
 
-        $class = SchoolClass::findOrFail($class_id);
+        $level = Level::findOrFail($level_id);
 
         $currentAcademicSession = AcademicSession::getCurrentAcademicSession(false);
 
-        if(!$currentAcademicSession) return [];
+        if (! $currentAcademicSession) {
+            return [];
+        }
 
-        return StudentEnrollment::with([
-                "student:id,first_name,last_name,middle_name,student_number,photo",
-                "academicSession:id,name",
-                "class:id,name"
-            ])
-                ->select("id", "student_id", "class_id", "academic_session_id", "promoted_from_enrollment_id")
-                ->where("class_id", $class->id)
-                ->whereNull("promoted_from_enrollment_id")
-                ->get();
+        $query = StudentEnrollment::query()
+            ->with(self::LIST_RELATIONS)
+            ->select('id', 'student_id', 'level_id', 'academic_session_id', 'promoted_from_enrollment_id')
+            ->where('level_id', $level->id)
+            ->whereNull('promoted_from_enrollment_id');
+
+        return $this->filterByDepartment($query, $request)->get();
     }
 }

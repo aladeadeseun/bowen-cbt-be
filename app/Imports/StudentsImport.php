@@ -4,90 +4,93 @@ namespace App\Imports;
 
 use App\Models\Student;
 use App\Models\StudentEnrollment;
-use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
-use Maatwebsite\Excel\Concerns\ToCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
+use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
+use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithValidation;
 
-use function Illuminate\Support\now;
-
-class StudentsImport implements ToCollection, WithHeadingRow, WithValidation, SkipsEmptyRows
+/**
+ * Imports students from the template sheet into one department and level for the given session.
+ */
+class StudentsImport implements SkipsEmptyRows, ToCollection, WithHeadingRow, WithValidation
 {
-    protected int $sessionId;
-    protected int $classId;
+    private int $importCount = 0;
 
-    private $importCount = 0;
+    /** @var array<int> */
+    private array $studentIdArray = [];
 
-    private $studentIdArray = [];
-
-    public function __construct(int $sessionId, int $classId)
-    {
-        $this->sessionId = $sessionId;
-        $this->classId = $classId;
-    }
+    public function __construct(
+        protected int $sessionId,
+        protected int $levelId,
+        protected int $departmentId,
+    ) {}
 
     /**
      * Handle the collection of rows from the Excel sheet.
      */
-    public function collection(Collection $rows) : void
+    public function collection(Collection $rows): void
     {
         foreach ($rows as $row) {
-            // 1. Create or update the core student record
             $student = Student::updateOrCreate(
-                ['student_number' => $row['student_number']],
+                ['matric_number' => strtoupper(trim((string) $row['matric_number']))],
                 [
-                    'first_name'  => $row['first_name'],
+                    'department_id' => $this->departmentId,
+                    'first_name' => $row['first_name'],
                     'middle_name' => $row['middle_name'] ?? null,
-                    'last_name'   => $row['last_name'],
-                    'gender'      => strtolower($row['gender']),
-                    'phone'       => $row['phone'] ?? null,
-                    'address'     => $row['address'] ?? null,
-                    'password'    => Hash::make("123456")
+                    'last_name' => $row['last_name'],
+                    'gender' => strtolower($row['gender']),
+                    'phone' => isset($row['phone']) ? (string) $row['phone'] : null,
+                    'address' => $row['address'] ?? null,
+                    'password' => Hash::make('123456'),
                 ]
             );
 
-            // 2. Automatically bind the student to the selected Class and Session
             StudentEnrollment::firstOrCreate(
+                ['student_id' => $student->id],
                 [
-                    'student_id'            => $student->id,
-                ],
-                [
-                    'class_id'              => $this->classId,
-                    'status'                => 'active',
-                    'enrolled_at'           => now(),
-                    'academic_session_id'   => $this->sessionId
+                    'level_id' => $this->levelId,
+                    'status' => 'active',
+                    'enrolled_at' => now(),
+                    'academic_session_id' => $this->sessionId,
                 ]
             );
 
             $this->studentIdArray[] = $student->id;
 
-            ++$this->importCount;
+            $this->importCount++;
         }
     }
 
     /**
      * Validation rules for each row in the Excel sheet.
+     *
+     * @return array<string, array<int, string>>
      */
     public function rules(): array
     {
         return [
-            'student_number' => ['required', 'string', 'max:50', 'unique:students,student_number'],
-            'first_name'     => ['required', 'string', 'max:100'],
-            'middle_name'    => ['nullable', 'string', 'max:100'],
-            'last_name'      => ['required', 'string', 'max:100'],
-            'gender'         => ['required', 'in:male,female,Male,Female'],
-            'phone'          => ['nullable', 'numeric', 'max:30', 'min:11'],
-            'address'        => ['nullable', 'string', 'max:300'],
+            'matric_number' => ['required', 'max:50', 'unique:students,matric_number'],
+            'first_name' => ['required', 'string', 'max:100'],
+            'middle_name' => ['nullable', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'gender' => ['required', 'in:male,female,Male,Female,MALE,FEMALE'],
+            'phone' => ['nullable', 'regex:/^\+?\d{7,15}$/'],
+            'address' => ['nullable', 'string', 'max:300'],
         ];
     }
 
-    function getImportCount(){
+    public function getImportCount(): int
+    {
         return $this->importCount;
     }
 
-    function getStudentIdArray(): array{
+    /**
+     * @return array<int>
+     */
+    public function getStudentIdArray(): array
+    {
         return $this->studentIdArray;
     }
 }

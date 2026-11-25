@@ -178,7 +178,7 @@
         <thead>
             <tr>
                 <th width="6%">S/N</th>
-                <th width="18%">Admission Number</th>
+                <th width="18%">Matric Number</th>
                 <th width="30%">Student Name</th>
                 <th width="14%" style="text-align: center;">Score</th>
                 <th width="16%" style="text-align: center;">Percentage</th>
@@ -189,7 +189,7 @@
             @forelse($rows as $index => $row)
                 <tr>
                     <td>{{ $index + 1 }}</td>
-                    <td>{{ $row['admission_number'] }}</td>
+                    <td>{{ $row['matric_number'] }}</td>
                     <td><strong>{{ $row['name'] }}</strong></td>
                     <td style="text-align: center;">{{ $row['score'] }} / {{ $total_marks }}</td>
                     <td style="text-align: center;">{{ $row['percentage'] }}%</td>
