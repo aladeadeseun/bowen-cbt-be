@@ -18,8 +18,7 @@ return new class extends Migration
 
             $table->boolean('is_current')->default(false);
 
-            // 1 = first semester, 2 = second semester (see App\Enums\Semester)
-            $table->unsignedTinyInteger('current_semester')->default(1);
+            $table->foreignId('current_semester_id')->nullable()->constrained('semesters')->nullOnDelete();
 
             $table->timestamps();
 

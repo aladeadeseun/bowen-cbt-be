@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\Semester;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,10 +13,9 @@ class Course extends Model
 {
     use HasFactory, SoftDeletes;
 
-    protected $fillable = ['code', 'title', 'level_id', 'semester', 'units'];
+    protected $fillable = ['code', 'title', 'level_id', 'semester_id', 'units'];
 
     protected $casts = [
-        'semester' => Semester::class,
         'units' => 'integer',
     ];
 
@@ -27,6 +25,11 @@ class Course extends Model
     }
 
     /** A course can be shared by several departments. */
+    public function semester(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class);
+    }
+
     public function departments(): BelongsToMany
     {
         return $this->belongsToMany(Department::class, 'course_department');

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Enums\Semester;
 use App\Models\AcademicSession;
 use App\Models\Course;
 use App\Models\Department;
@@ -112,10 +111,10 @@ class ExamCourseTest extends TestCase
     {
         $headers = $this->adminHeaders();
         $exam = $this->createExam();
-        $otherCourse = Course::factory()->create(['semester' => $this->course->semester === Semester::FIRST ? 2 : 1]);
+        $otherCourse = Course::factory()->create(['level_id' => $this->course->level_id]);
         Exam::create($this->examPayload(['course_id' => $otherCourse->id]));
 
-        $this->getJson("/api/exams?academic_session_id={$this->session->id}&level_id={$this->course->level_id}&semester={$this->course->semester->value}", $headers)
+        $this->getJson("/api/exams?academic_session_id={$this->session->id}&level_id={$this->course->level_id}&semester_id={$this->course->semester_id}", $headers)
             ->assertOk()
             ->assertJsonCount(1, 'data.item_list')
             ->assertJsonPath('data.item_list.0.id', $exam->id);

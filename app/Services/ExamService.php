@@ -33,7 +33,7 @@ class ExamService extends BaseService
 
         $this->defaultRelations = [
             'academicSession:id,name',
-            'course:id,code,title,level_id,semester',
+            'course:id,code,title,level_id,semester_id', 'course.semester:id,name,sequence',
             'course.level:id,name',
             'examType:id,name',
             // 'questions.options',
@@ -116,7 +116,7 @@ class ExamService extends BaseService
 
         // level, semester and department come from the exam's course
         $levelId = Helper::isNumeric($request->input('level_id'), false);
-        $semester = Helper::isNumeric($request->input('semester'), false);
+        $semester = Helper::isNumeric($request->input('semester_id'), false);
         $departmentId = Helper::isNumeric($request->input('department_id'), false);
 
         if ($levelId || $semester || $departmentId) {
@@ -125,7 +125,7 @@ class ExamService extends BaseService
                     $q->where('level_id', $levelId);
                 }
                 if ($semester) {
-                    $q->where('semester', $semester);
+                    $q->where('semester_id', $semester);
                 }
                 if ($departmentId) {
                     $q->whereHas('departments', fn ($d) => $d->where('departments.id', $departmentId));

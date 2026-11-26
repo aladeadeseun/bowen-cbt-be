@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\QuestionEnum;
 use App\Exception\AppException;
+use App\Exception\ImportException;
 use App\Exception\ValidationBagsException;
+use App\Exports\QuestionsTemplateExport;
+use App\Imports\QuestionsImport;
 use App\Models\Course;
 use App\Models\LecturerCourseAssignment;
 use App\Models\Question;
@@ -13,6 +16,8 @@ use App\Utility\FileUploader;
 use App\Utility\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class QuestionService extends BaseService
 {
@@ -28,7 +33,7 @@ class QuestionService extends BaseService
         $this->model = $question;
 
         $this->defaultRelations = [
-            'course:id,code,title,level_id,semester',
+            'course:id,code,title,level_id,semester_id', 'course.semester:id,name,sequence',
             'course.level:id,name',
             'creator:id,name',
             'options',
@@ -228,6 +233,185 @@ class QuestionService extends BaseService
         );
     }
 
+    /**
+     * Anyone who may add questions (globally or on at least one assigned course) can download the template.
+     */
+    public function downloadTemplate(Request $request): BinaryFileResponse
+    {
+        $canAdd = $this->checkPermission(QuestionEnum::CREATE_QUESTION->value, false);
+
+        if (! $canAdd) {
+            $hasAssignment = LecturerCourseAssignment::where('lecturer_id', $request->user()->id)
+                ->where('can_create_questions', true)
+                ->exists();
+
+            if (! $hasAssignment) {
+                throw new AppException('You are not authorized to access resources.');
+            }
+        }
+
+        return Excel::download(new QuestionsTemplateExport, 'question_upload_template.xlsx');
+    }
+
+    /**
+     * Adds plain-text multiple-choice questions from the first sheet of an Excel file to one course.
+     * Every row is validated first and nothing is saved if any row is invalid.
+     * Questions already in the course's bank (or repeated in the file) are skipped and reported.
+     *
+     * @return array{created: int, skipped: int, skipped_rows: array<int, string>}
+     */
+    public function importQuestions(Request $request): array
+    {
+        $canAdd = $this->checkPermission(QuestionEnum::CREATE_QUESTION->value, false);
+
+        $request->validate([
+            'course_id' => ['required', 'integer', 'exists:courses,id'],
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120'],
+        ], [], ['course_id' => 'course']);
+
+        $courseId = $request->integer('course_id');
+
+        if (! $canAdd) {
+            $this->checkIfAssignToMe($courseId, $request->user()->id, 'create');
+        }
+
+        $rows = Excel::toCollection(new QuestionsImport, $request->file('file'))->first() ?? collect();
+
+        if ($rows->isEmpty()) {
+            throw new AppException('The uploaded file has no question rows.');
+        }
+
+        $missing = array_diff(QuestionsTemplateExport::HEADINGS, array_keys($rows->first()->toArray()));
+        if ($missing !== []) {
+            throw new AppException('The file is missing these columns: '.implode(', ', $missing).'. Download a new template.');
+        }
+
+        $existingHashes = $this->model->where('course_id', $courseId)->pluck('hash')->flip();
+
+        $prepared = [];
+        $errors = [];
+        $skippedRows = [];
+        $hashesInFile = [];
+
+        foreach ($rows as $index => $row) {
+            $rowNumber = $index + 2;
+            $rowErrors = [];
+
+            $questionText = $this->cellText($row['question']);
+            if ($questionText === '') {
+                $rowErrors[] = 'question is empty';
+            } elseif (mb_strlen($questionText) > 5000) {
+                $rowErrors[] = 'question is longer than 5000 characters';
+            }
+
+            $correctLetter = strtolower($this->cellText($row['correct']));
+            if (! in_array($correctLetter, QuestionsTemplateExport::OPTION_LETTERS, true)) {
+                $rowErrors[] = 'correct must be one of A to F';
+            }
+
+            $options = [];
+            $correctFound = false;
+            foreach (QuestionsTemplateExport::OPTION_LETTERS as $letter) {
+                $text = $this->cellText($row['option_'.$letter]);
+                if ($text === '') {
+                    continue;
+                }
+                $isCorrect = $letter === $correctLetter;
+                $correctFound = $correctFound || $isCorrect;
+                $options[] = ['option_text' => $this->toTiptapDoc($text), 'is_correct' => $isCorrect];
+            }
+
+            if (count($options) < 2) {
+                $rowErrors[] = 'at least two options are required';
+            }
+
+            if (in_array($correctLetter, QuestionsTemplateExport::OPTION_LETTERS, true) && ! $correctFound) {
+                $rowErrors[] = 'the correct option ('.strtoupper($correctLetter).') is empty';
+            }
+
+            if ($rowErrors !== []) {
+                $errors['row'.count($errors)] = ["Row {$rowNumber} (".implode(', ', $rowErrors).')'];
+
+                if (count($errors) >= 10) {
+                    break;
+                }
+
+                continue;
+            }
+
+            $document = $this->toTiptapDoc($questionText);
+            $hash = hash('sha256', $this->questionContentHasher->hash($document));
+
+            if ($existingHashes->has($hash)) {
+                $skippedRows[] = "Row {$rowNumber} (already in the question bank)";
+
+                continue;
+            }
+
+            if (isset($hashesInFile[$hash])) {
+                $skippedRows[] = "Row {$rowNumber} (same as row {$hashesInFile[$hash]})";
+
+                continue;
+            }
+
+            $hashesInFile[$hash] = $rowNumber;
+            $prepared[] = ['question' => $document, 'hash' => $hash, 'options' => $options];
+        }
+
+        if ($errors !== []) {
+            throw new ImportException(msg: 'The Excel file contains validation errors. No question was saved.', errors: $errors, importedCount: 0);
+        }
+
+        $creatorId = $request->user()->id;
+
+        DB::transaction(function () use ($prepared, $courseId, $creatorId) {
+            foreach ($prepared as $item) {
+                $question = $this->model->create([
+                    'course_id' => $courseId,
+                    'question' => $item['question'],
+                    'hash' => $item['hash'],
+                    'creator_id' => $creatorId,
+                    'date_filter' => date('Y-m-d'),
+                ]);
+
+                $question->options()->createMany($item['options']);
+            }
+        });
+
+        return ['created' => count($prepared), 'skipped' => count($skippedRows), 'skipped_rows' => $skippedRows];
+    }
+
+    /**
+     * Spreadsheet cells can be numbers or booleans; turn them into trimmed text.
+     */
+    private function cellText(mixed $value): string
+    {
+        if (is_bool($value)) {
+            return $value ? 'TRUE' : 'FALSE';
+        }
+
+        return trim((string) $value);
+    }
+
+    /**
+     * Wraps plain text in a rich-text (Tiptap) document, one paragraph per line.
+     *
+     * @return array{type: string, content: array<int, array<string, mixed>>}
+     */
+    private function toTiptapDoc(string $text): array
+    {
+        $lines = preg_split('/\r\n|\r|\n/', $text) ?: [$text];
+
+        $paragraphs = array_map(
+            fn (string $line) => trim($line) === ''
+                ? ['type' => 'paragraph']
+                : ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => trim($line)]]],
+            $lines
+        );
+
+        return ['type' => 'doc', 'content' => $paragraphs];
+    }
+
     public function uploadImage(Request $request)
     {
         $this->checkPermission(QuestionEnum::UPLOAD_IMAGE->value);
@@ -307,7 +491,7 @@ class QuestionService extends BaseService
         };
 
         $query = Course::withoutTrashed()
-            ->select('id', 'code', 'title', 'level_id', 'semester')
+            ->select('id', 'code', 'title', 'level_id', 'semester_id')
             ->with('level:id,name')
             ->orderBy('code');
 

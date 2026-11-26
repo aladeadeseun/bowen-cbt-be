@@ -15,7 +15,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(LevelSeeder::class);
+        $this->call([LevelSeeder::class, SemesterSeeder::class]);
 
         // User::factory(10)->create();
 

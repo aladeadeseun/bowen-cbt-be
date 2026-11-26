@@ -15,6 +15,7 @@ use App\Http\Controllers\FacultyController;
 use App\Http\Controllers\LecturerCourseAssignmentController;
 use App\Http\Controllers\LevelController;
 use App\Http\Controllers\QuestionController;
+use App\Http\Controllers\SemesterController;
 use App\Http\Controllers\ServeUploadedFileController;
 use App\Http\Controllers\StudentAuthController;
 use App\Http\Controllers\StudentController;
@@ -74,6 +75,7 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
         Route::apiResource('faculties', FacultyController::class);
         Route::apiResource('departments', DepartmentController::class);
         Route::apiResource('levels', LevelController::class);
+        Route::apiResource('semesters', SemesterController::class);
 
         Route::apiResource(
             'exam-types',
@@ -146,6 +148,8 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
             //
         );
 
+        Route::get('courses/download-template', [CourseController::class, 'downloadTemplate']);
+        Route::post('courses/upload', [CourseController::class, 'import']);
         Route::get('courses/{course}/students/candidates', [CourseStudentController::class, 'candidates']);
         Route::get('courses/{course}/students', [CourseStudentController::class, 'index']);
         Route::post('courses/{course}/students', [CourseStudentController::class, 'store']);
@@ -161,6 +165,9 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
             'questions',
             QuestionController::class
         )->only(['index', 'store', 'update']);
+
+        Route::get('questions/download-template', [QuestionController::class, 'downloadTemplate']);
+        Route::post('questions/upload', [QuestionController::class, 'import']);
 
         Route::post(
             'questions/upload-image',

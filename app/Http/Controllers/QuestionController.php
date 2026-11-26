@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Services\QuestionService;
 use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class QuestionController extends Controller
 {
@@ -80,5 +82,22 @@ class QuestionController extends Controller
             $question,
             'Question successfully '.($question->is_active ? 'activated.' : 'de-activated.')
         );
+    }
+
+    public function import(Request $request): JsonResponse
+    {
+        $result = $this->service->importQuestions($request);
+
+        $message = "{$result['created']} question(s) added.";
+        if ($result['skipped'] > 0) {
+            $message .= " {$result['skipped']} skipped as duplicates.";
+        }
+
+        return ApiResponse::success($result, $message);
+    }
+
+    public function downloadTemplate(Request $request): BinaryFileResponse
+    {
+        return $this->service->downloadTemplate($request);
     }
 }

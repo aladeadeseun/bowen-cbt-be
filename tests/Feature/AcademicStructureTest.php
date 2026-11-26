@@ -6,6 +6,7 @@ use App\Models\Course;
 use App\Models\Department;
 use App\Models\Faculty;
 use App\Models\Level;
+use App\Models\Semester;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
@@ -85,19 +86,20 @@ class AcademicStructureTest extends TestCase
     {
         $headers = $this->adminHeaders();
         $level = Level::factory()->create();
+        [$first, $second] = Semester::factory()->count(2)->create();
         [$anatomy, $nursing] = Department::factory()->count(2)->create();
 
         $id = $this->postJson('/api/courses', [
             'code' => 'ana201',
             'title' => 'Gross Anatomy I',
             'level_id' => $level->id,
-            'semester' => 1,
+            'semester_id' => $first->id,
             'units' => 3,
             'department_ids' => [$anatomy->id, $nursing->id],
         ], $headers)
             ->assertCreated()
             ->assertJsonPath('data.code', 'ANA 201')
-            ->assertJsonPath('data.semester', 1)
+            ->assertJsonPath('data.semester.id', $first->id)
             ->assertJsonCount(2, 'data.departments')
             ->json('data.id');
 
@@ -110,12 +112,12 @@ class AcademicStructureTest extends TestCase
             'code' => 'ANA 201',
             'title' => 'Gross Anatomy I',
             'level_id' => $level->id,
-            'semester' => 2,
+            'semester_id' => $second->id,
             'units' => 3,
             'department_ids' => [$anatomy->id],
         ], $headers)
             ->assertOk()
-            ->assertJsonPath('data.semester', 2)
+            ->assertJsonPath('data.semester.id', $second->id)
             ->assertJsonCount(1, 'data.departments');
     }
 
@@ -127,21 +129,21 @@ class AcademicStructureTest extends TestCase
             'code' => 'GST 101',
             'title' => 'Use of English',
             'level_id' => Level::factory()->create()->id,
-            'semester' => 3,
+            'semester_id' => 999,
             'units' => 2,
             'department_ids' => [],
         ], $headers)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['semester', 'department_ids'], 'errors');
+            ->assertJsonValidationErrors(['semester_id', 'department_ids'], 'errors');
     }
 
     public function test_courses_can_be_filtered_by_level_and_semester(): void
     {
         $headers = $this->adminHeaders();
-        $course = Course::factory()->create(['semester' => 1]);
-        Course::factory()->create(['semester' => 2, 'level_id' => $course->level_id]);
+        $course = Course::factory()->create();
+        Course::factory()->create(['level_id' => $course->level_id]);
 
-        $this->getJson("/api/courses?level_id={$course->level_id}&semester=1", $headers)
+        $this->getJson("/api/courses?level_id={$course->level_id}&semester_id={$course->semester_id}", $headers)
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $course->id);
@@ -156,5 +158,38 @@ class AcademicStructureTest extends TestCase
             ->assertStatus(400);
 
         $this->assertDatabaseCount('faculties', 0);
+    }
+
+    public function test_admin_can_manage_semesters(): void
+    {
+        $headers = $this->adminHeaders();
+
+        $id = $this->postJson('/api/semesters', ['name' => 'First Semester', 'sequence' => 1], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'FIRST SEMESTER')
+            ->json('data.id');
+
+        $this->postJson('/api/semesters', ['name' => 'Another', 'sequence' => 1], $headers)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sequence'], 'errors');
+
+        $this->putJson("/api/semesters/{$id}", ['name' => 'Harmattan Semester', 'sequence' => 1], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.name', 'HARMATTAN SEMESTER');
+
+        $this->getJson('/api/semesters', $headers)->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_semester_with_courses_cannot_be_deleted(): void
+    {
+        $headers = $this->adminHeaders();
+        $course = Course::factory()->create();
+
+        $this->deleteJson("/api/semesters/{$course->semester_id}", [], $headers)->assertStatus(400);
+        $this->assertNotSoftDeleted($course->semester);
+
+        $unused = Semester::factory()->create();
+        $this->deleteJson("/api/semesters/{$unused->id}", [], $headers)->assertOk();
+        $this->assertSoftDeleted($unused);
     }
 }

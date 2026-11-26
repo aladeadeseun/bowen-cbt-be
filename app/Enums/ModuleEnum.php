@@ -16,6 +16,7 @@ enum ModuleEnum: string
     case FACULTY = 'Faculties';
     case DEPARTMENT = 'Departments';
     case LEVEL = 'Levels';
+    case SEMESTER = 'Semesters';
     case COURSE = 'Courses';
     case QUESTION = 'Questions';
     case EXAM = 'Exams';

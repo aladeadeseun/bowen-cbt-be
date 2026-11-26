@@ -17,6 +17,7 @@ use App\Enums\Permissions\LecturerEnum;
 use App\Enums\Permissions\LevelEnum;
 use App\Enums\Permissions\QuestionEnum;
 use App\Enums\Permissions\ResultEnum;
+use App\Enums\Permissions\SemesterEnum;
 use App\Enums\Permissions\StudentEnum;
 use App\Enums\Permissions\UserEnum;
 use App\Models\Permission;
@@ -39,6 +40,7 @@ class UserAuthorization
             'Faculties' => FacultyEnum::values(),
             'Departments' => DepartmentEnum::values(),
             'Levels' => LevelEnum::values(),
+            'Semesters' => SemesterEnum::values(),
             'Courses' => CourseEnum::values(),
             'Questions' => QuestionEnum::values(),
             'Exams' => ExamEnum::values(),
@@ -140,6 +142,10 @@ class UserAuthorization
             [
                 'module' => ModuleEnum::LEVEL->value,
                 'permissions' => LevelEnum::toSelectOptions(),
+            ],
+            [
+                'module' => ModuleEnum::SEMESTER->value,
+                'permissions' => SemesterEnum::toSelectOptions(),
             ],
             [
                 'module' => ModuleEnum::COURSE->value,

@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Enums\Semester;
 use App\Models\AcademicSession;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -23,7 +22,6 @@ class AcademicSessionFactory extends Factory
             'starts_at' => now()->subMonth(),
             'ends_at' => now()->addMonths(11),
             'is_current' => false,
-            'current_semester' => Semester::FIRST,
         ];
     }
 

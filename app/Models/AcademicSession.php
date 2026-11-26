@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-use App\Enums\Semester;
 use App\Exception\AppException;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -19,15 +19,19 @@ class AcademicSession extends Model
         'starts_at',
         'ends_at',
         'is_current',
-        'current_semester',
+        'current_semester_id',
     ];
 
     protected $casts = [
         'starts_at' => 'date',
         'ends_at' => 'date',
         'is_current' => 'boolean',
-        'current_semester' => Semester::class,
     ];
+
+    public function currentSemester(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class, 'current_semester_id');
+    }
 
     public function enrollments(): HasMany
     {

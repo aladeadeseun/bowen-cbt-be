@@ -26,7 +26,7 @@ class LecturerCourseAssignmentService extends BaseService
         $this->model = $assignment;
 
         $this->defaultRelations = [
-            'course:id,code,title,level_id,semester',
+            'course:id,code,title,level_id,semester_id', 'course.semester:id,name,sequence',
             'course.level:id,name',
             'course.departments:id,name,code',
             'lecturer:id,name',
@@ -34,7 +34,7 @@ class LecturerCourseAssignmentService extends BaseService
     }
 
     /**
-     * Optional filters: course_id, level_id, department_id, semester, search (lecturer name).
+     * Optional filters: course_id, level_id, department_id, semester_id, search (lecturer name).
      */
     public function paginateAssignments(Request $request): LengthAwarePaginator
     {
@@ -50,8 +50,8 @@ class LecturerCourseAssignmentService extends BaseService
             if ($request->filled('level_id')) {
                 $q->where('level_id', $request->integer('level_id'));
             }
-            if ($request->filled('semester')) {
-                $q->where('semester', $request->integer('semester'));
+            if ($request->filled('semester_id')) {
+                $q->where('semester_id', $request->integer('semester_id'));
             }
             if ($request->filled('department_id')) {
                 $q->whereHas('departments', fn (Builder $d) => $d->where('departments.id', $request->integer('department_id')));

@@ -31,7 +31,7 @@ class ExamAttemptService extends BaseService
          * 'answers.questionOption',
          */
         $this->defaultRelations = [
-            'course:id,code,title,level_id,semester',
+            'course:id,code,title,level_id,semester_id', 'course.semester:id,name,sequence',
             'examType:id,name',
             'academicSession:id,name',
             // 'shuffledQuestions:id,question'

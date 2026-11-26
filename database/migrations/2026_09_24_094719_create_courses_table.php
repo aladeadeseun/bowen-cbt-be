@@ -16,8 +16,7 @@ return new class extends Migration
 
             $table->foreignId('level_id')->constrained();
 
-            // 1 = first semester, 2 = second semester (see App\Enums\Semester)
-            $table->unsignedTinyInteger('semester')->index();
+            $table->foreignId('semester_id')->constrained();
 
             $table->unsignedTinyInteger('units')->default(0);
 

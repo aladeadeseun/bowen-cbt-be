@@ -6,6 +6,7 @@ use App\Services\CourseService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CourseController extends Controller
 {
@@ -38,6 +39,21 @@ class CourseController extends Controller
             $this->service->updateCourse(request: $request, id: $id),
             'Course updated successfully.'
         );
+    }
+
+    public function import(Request $request): JsonResponse
+    {
+        $result = $this->service->importCourses($request);
+
+        return ApiResponse::success(
+            $result,
+            "Courses uploaded successfully: {$result['created']} created, {$result['updated']} updated."
+        );
+    }
+
+    public function downloadTemplate(): BinaryFileResponse
+    {
+        return $this->service->downloadTemplate();
     }
 
     public function destroy(int|string $id): JsonResponse

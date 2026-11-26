@@ -118,7 +118,7 @@ class StudentAuthService
                 if (count($examIds) > 0) {
                     $exams = Exam::with([
                         'academicSession:id,name',
-                        'course:id,code,title,level_id,semester',
+                        'course:id,code,title,level_id,semester_id', 'course.semester:id,name,sequence',
                         'course.level:id,name',
                         'examType:id,name',
                     ])->whereIn('id', array_keys($examIds))->get();
