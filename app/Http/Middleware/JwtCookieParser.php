@@ -17,7 +17,7 @@ class JwtCookieParser
             $token = $request->input('token');
         }
 
-        $cookieName = env('COOKIE_NAME','ayegun_cbt_app_token');
+        $cookieName = env('COOKIE_NAME','mercy_medical_cbt_app_token');
         // 3. If no token in header, get from cookie
         if (!$token && $request->hasCookie($cookieName)) {
             $token = $request->cookie($cookieName);   
