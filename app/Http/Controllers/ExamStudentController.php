@@ -29,13 +29,6 @@ class ExamStudentController extends Controller
         return ApiResponse::success($result, "{$result['added']} student(s) added to the exam.");
     }
 
-    public function storeByGroup(Request $request, int|string $id): JsonResponse
-    {
-        $result = $this->service->addStudentsByGroup($request, $id);
-
-        return ApiResponse::success($result, "{$result['added']} student(s) added to the exam.");
-    }
-
     public function destroy(Request $request, int|string $id): JsonResponse
     {
         $result = $this->service->removeStudents($request, $id);

@@ -20,6 +20,10 @@ return new class extends Migration
 
             $table->text('question');
 
+            // optional topic within the course, used to pick questions more precisely
+            $table->string('topic', 150)->nullable();
+            $table->index(['course_id', 'topic']);
+
             $table->boolean('is_active')->default(true);
 
             $table->timestamps();

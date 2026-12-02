@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -57,35 +58,33 @@ class ExamStudentService extends BaseService
     }
 
     /**
-     * Active students in the exam's session not yet on the exam.
-     * Without `search`: students in the course's level and departments (pre-ticked on the FE).
-     * With `search`: any student matching matric number or name, for carry-overs and other departments.
+     * Active students in the exam's session not yet on the exam, for one faculty, department and level.
+     * All three are required so the admin always loads one well-defined group (carry-overs are found
+     * under their own department and level).
      */
     public function getCandidates(Request $request, int|string $examId): Collection
     {
         $this->checkPermission(ExamEnum::ADD_STUDENT->value);
 
         $exam = $this->findExam($examId);
-        $exam->load('course:id,level_id', 'course.departments:id');
 
-        $query = $this->activeEnrollments($exam)
+        $filters = $request->validate([
+            'faculty_id' => ['required', 'integer', 'exists:faculties,id'],
+            'department_id' => ['required', 'integer', Rule::exists('departments', 'id')->where('faculty_id', $request->input('faculty_id'))],
+            'level_id' => ['required', 'integer', 'exists:levels,id'],
+        ], [
+            'department_id.exists' => 'The selected department does not belong to the selected faculty.',
+        ]);
+
+        return $this->activeEnrollments($exam)
             ->with(self::ENROLLMENT_RELATIONS)
-            ->whereNotIn('student_id', $exam->students()->select('students.id'));
-
-        $search = trim((string) $request->input('search'));
-
-        if ($search !== '') {
-            $query->whereHas('student', fn (Builder $q) => $q
-                ->where('matric_number', 'like', "%{$search}%")
-                ->orWhere('first_name', 'like', "%{$search}%")
-                ->orWhere('last_name', 'like', "%{$search}%"))
-                ->limit(50);
-        } else {
-            $query->where('level_id', $exam->course->level_id)
-                ->whereHas('student', fn (Builder $q) => $q->whereIn('department_id', $exam->course->departments->pluck('id')));
-        }
-
-        return $query->get();
+            ->whereNotIn('student_id', $exam->students()->select('students.id'))
+            ->where('level_id', $filters['level_id'])
+            ->whereHas('student', fn (Builder $s) => $s->where('department_id', $filters['department_id']))
+            ->join('students', 'students.id', '=', 'student_enrollments.student_id')
+            ->orderBy('students.matric_number')
+            ->select('student_enrollments.*')
+            ->get();
     }
 
     /**
@@ -108,38 +107,6 @@ class ExamStudentService extends BaseService
         $studentIds = $this->activeEnrollments($exam)->whereIn('id', $validated['enrollment_ids'])->pluck('student_id');
 
         return ['added' => $this->attach($exam, $studentIds->all())];
-    }
-
-    /**
-     * Adds every active student in the given level and departments. Covers a course shared by several departments in one action.
-     *
-     * @return array{added: int, already_added: int}
-     */
-    public function addStudentsByGroup(Request $request, int|string $examId): array
-    {
-        $this->checkPermission(ExamEnum::ADD_STUDENT->value);
-
-        $exam = $this->findExam($examId);
-        $this->ensureNotEnded($exam);
-
-        $validated = $request->validate([
-            'level_id' => ['required', 'integer', 'exists:levels,id'],
-            'department_ids' => ['required', 'array', 'min:1'],
-            'department_ids.*' => ['integer', 'distinct', 'exists:departments,id'],
-        ]);
-
-        $studentIds = $this->activeEnrollments($exam)
-            ->where('level_id', $validated['level_id'])
-            ->whereHas('student', fn (Builder $q) => $q->whereIn('department_id', $validated['department_ids']))
-            ->pluck('student_id');
-
-        if ($studentIds->isEmpty()) {
-            throw new AppException('No active student was found in the selected level and department(s) for this exam\'s session.');
-        }
-
-        $added = $this->attach($exam, $studentIds->all());
-
-        return ['added' => $added, 'already_added' => $studentIds->count() - $added];
     }
 
     /**

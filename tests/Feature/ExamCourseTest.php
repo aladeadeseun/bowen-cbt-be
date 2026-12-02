@@ -180,4 +180,22 @@ class ExamCourseTest extends TestCase
 
         $this->get("/api/exams/{$exam->id}/download-result/xlsx", $headers)->assertOk();
     }
+
+    public function test_exam_questions_can_be_filtered_by_topic(): void
+    {
+        $headers = $this->adminHeaders();
+        $exam = $this->createExam();
+        $this->question($this->course)->update(['topic' => 'Genetics']);
+        $this->question($this->course)->update(['topic' => 'Cell Biology']);
+        $this->question($this->course);
+
+        $this->getJson("/api/exams/{$exam->id}/question-topics", $headers)
+            ->assertOk()->assertJsonPath('data', ['Cell Biology', 'Genetics']);
+
+        $this->getJson("/api/exams/{$exam->id}/questions?topic=Genetics", $headers)
+            ->assertOk()->assertJsonCount(1, 'data.item_list')->assertJsonPath('data.item_list.0.topic', 'Genetics');
+
+        $this->getJson("/api/exams/{$exam->id}/questions?topic=__none__", $headers)
+            ->assertOk()->assertJsonCount(1, 'data.item_list');
+    }
 }

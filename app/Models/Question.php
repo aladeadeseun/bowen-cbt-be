@@ -12,6 +12,7 @@ class Question extends Model
     protected $fillable = [
         'course_id',
         'question',
+        'topic',
         // 'type',
         // 'default_mark',
         'is_active',

@@ -14,6 +14,7 @@ use App\Models\LecturerCourseAssignment;
 use App\Models\Question;
 use App\Utility\FileUploader;
 use App\Utility\Helper;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
@@ -87,6 +88,8 @@ class QuestionService extends BaseService
             'question' => ['required', 'array'],
             'question.type' => ['required', 'string', 'in:doc'],
             'question.content' => ['nullable', 'array'],
+
+            'topic' => ['nullable', 'string', 'max:150'],
 
             'is_active' => ['boolean'],
 
@@ -180,6 +183,8 @@ class QuestionService extends BaseService
             $query->where('date_filter', $request->input('date_filter'));
         }
 
+        $this->applyTopicFilter($query, $request->input('topic'));
+
         return $query->latest()->paginate($this->getPerPage($request));
     }
 
@@ -191,6 +196,72 @@ class QuestionService extends BaseService
             ->select('date_filter')
             ->where('course_id', $course_id)
             ->get();
+    }
+
+    /**
+     * Distinct topics used in a course's question bank, for the topic suggestions and filters.
+     *
+     * @return array<int, string>
+     */
+    public function getTopics(Request $request, int|string $courseId): array
+    {
+        Helper::isNumeric($courseId);
+
+        if (! $this->checkPermission(QuestionEnum::VIEW_QUESTION->value, false)
+            && ! $this->checkPermission(QuestionEnum::CREATE_QUESTION->value, false)) {
+            $this->checkIfAssignToMe($courseId, $request->user()->id);
+        }
+
+        return self::topicsForCourse((int) $courseId);
+    }
+
+    /** @return array<int, string> */
+    public static function topicsForCourse(int $courseId): array
+    {
+        return Question::where('course_id', $courseId)
+            ->whereNotNull('topic')
+            ->distinct()
+            ->orderBy('topic')
+            ->pluck('topic')
+            ->all();
+    }
+
+    /**
+     * `topic` filter: a topic name, or "__none__" for questions without a topic.
+     */
+    public static function applyTopicFilter(Builder $query, mixed $topic): void
+    {
+        if (! is_string($topic) || trim($topic) === '') {
+            return;
+        }
+
+        $topic === self::NO_TOPIC ? $query->whereNull('topic') : $query->where('topic', trim($topic));
+    }
+
+    public const NO_TOPIC = '__none__';
+
+    /**
+     * Trims and collapses spaces, and reuses the spelling of a topic the course already has
+     * (ignoring case) so "cell biology" and "Cell Biology" stay one topic.
+     *
+     * @param  array<string, string>|null  $known  lower-case topic => stored topic, to avoid a query per row
+     */
+    private function normaliseTopic(mixed $topic, int|string $courseId, ?array &$known = null): ?string
+    {
+        $topic = preg_replace('/\s+/', ' ', trim((string) $topic));
+
+        if ($topic === '') {
+            return null;
+        }
+
+        if ($known === null) {
+            $existing = $this->model->where('course_id', $courseId)->whereNotNull('topic')
+                ->whereRaw('lower(topic) = ?', [mb_strtolower($topic)])->value('topic');
+
+            return $existing ?? $topic;
+        }
+
+        return $known[mb_strtolower($topic)] ??= $topic;
     }
 
     public function createQuestion(Request $request): void
@@ -209,6 +280,7 @@ class QuestionService extends BaseService
         }
 
         $data['creator_id'] = $request->user()->id;
+        $data['topic'] = $this->normaliseTopic($data['topic'] ?? null, $data['course_id']);
 
         $options = $data['options'] ?? [];
 
@@ -281,12 +353,14 @@ class QuestionService extends BaseService
             throw new AppException('The uploaded file has no question rows.');
         }
 
-        $missing = array_diff(QuestionsTemplateExport::HEADINGS, array_keys($rows->first()->toArray()));
+        // topic is optional so templates downloaded before it was added still work
+        $missing = array_diff(array_diff(QuestionsTemplateExport::HEADINGS, ['topic']), array_keys($rows->first()->toArray()));
         if ($missing !== []) {
             throw new AppException('The file is missing these columns: '.implode(', ', $missing).'. Download a new template.');
         }
 
         $existingHashes = $this->model->where('course_id', $courseId)->pluck('hash')->flip();
+        $knownTopics = collect(self::topicsForCourse($courseId))->mapWithKeys(fn ($t) => [mb_strtolower($t) => $t])->all();
 
         $prepared = [];
         $errors = [];
@@ -307,6 +381,11 @@ class QuestionService extends BaseService
             $correctLetter = strtolower($this->cellText($row['correct']));
             if (! in_array($correctLetter, QuestionsTemplateExport::OPTION_LETTERS, true)) {
                 $rowErrors[] = 'correct must be one of A to F';
+            }
+
+            $topic = $this->cellText($row['topic'] ?? '');
+            if (mb_strlen($topic) > 150) {
+                $rowErrors[] = 'topic is longer than 150 characters';
             }
 
             $options = [];
@@ -355,7 +434,7 @@ class QuestionService extends BaseService
             }
 
             $hashesInFile[$hash] = $rowNumber;
-            $prepared[] = ['question' => $document, 'hash' => $hash, 'options' => $options];
+            $prepared[] = ['question' => $document, 'hash' => $hash, 'options' => $options, 'topic' => $this->normaliseTopic($topic, $courseId, $knownTopics)];
         }
 
         if ($errors !== []) {
@@ -369,6 +448,7 @@ class QuestionService extends BaseService
                 $question = $this->model->create([
                     'course_id' => $courseId,
                     'question' => $item['question'],
+                    'topic' => $item['topic'],
                     'hash' => $item['hash'],
                     'creator_id' => $creatorId,
                     'date_filter' => date('Y-m-d'),
@@ -448,6 +528,7 @@ class QuestionService extends BaseService
 
         /** @disregard P1005 */
         $data['creator_id'] = $request->user()->id;
+        $data['topic'] = $this->normaliseTopic($data['topic'] ?? null, $data['course_id']);
 
         $options = $data['options'] ?? [];
 

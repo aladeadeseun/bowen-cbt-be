@@ -170,6 +170,8 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
             [QuestionController::class, 'uploadImage']
         );
 
+        Route::get('questions/topics/{course_id}', [QuestionController::class, 'getTopics']);
+
         // getDateFilter
         Route::get(
             'questions/date-filters/{course_id}',
@@ -217,11 +219,12 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
             [ExamController::class, 'getExamQuestions']
         );
 
+        Route::get('exams/{id}/question-topics', [ExamController::class, 'getExamQuestionTopics']);
+
         Route::get('exams/students/download-template', [ExamStudentController::class, 'downloadTemplate']);
         Route::get('exams/{id}/students', [ExamStudentController::class, 'index']);
         Route::get('exams/{id}/students/candidates', [ExamStudentController::class, 'candidates']);
         Route::post('exams/{id}/students', [ExamStudentController::class, 'store']);
-        Route::post('exams/{id}/students/bulk', [ExamStudentController::class, 'storeByGroup']);
         Route::post('exams/{id}/students/upload', [ExamStudentController::class, 'import']);
         Route::delete('exams/{id}/students', [ExamStudentController::class, 'destroy']);
 

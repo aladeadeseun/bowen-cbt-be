@@ -58,6 +58,11 @@ class QuestionController extends Controller
         );
     }
 
+    public function getTopics(Request $request, int|string $course_id)
+    {
+        return ApiResponse::success($this->service->getTopics($request, $course_id), 'Topics retrieved successfully.');
+    }
+
     public function getQuestionCourses(Request $request, string $from)
     {
         return ApiResponse::success(

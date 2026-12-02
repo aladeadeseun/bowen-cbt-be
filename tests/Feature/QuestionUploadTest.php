@@ -133,4 +133,30 @@ class QuestionUploadTest extends TestCase
 
         $this->assertDatabaseHas('questions', ['course_id' => $course->id, 'creator_id' => $lecturer->id]);
     }
+
+    public function test_upload_saves_optional_topic_and_accepts_old_templates_without_it(): void
+    {
+        $headers = $this->headersFor(User::factory()->admin()->create());
+        $course = Course::factory()->create();
+        Question::create(['course_id' => $course->id, 'question' => ['type' => 'doc', 'content' => []], 'topic' => 'Skeletal System', 'hash' => 'x', 'date_filter' => now()->toDateString()]);
+
+        $file = $this->sheet([
+            ['Which bone is the longest?', 'Humerus', 'Femur', '', '', '', '', 'B', 'skeletal  system'],
+            ['How many chambers does the heart have?', '3', '4', '', '', '', '', 'B', ''],
+        ]);
+
+        $this->post('/api/questions/upload', ['course_id' => $course->id, 'file' => $file], $headers)
+            ->assertOk()->assertJsonPath('data.created', 2);
+
+        $this->assertSame(2, Question::where('course_id', $course->id)->where('topic', 'Skeletal System')->count());
+        $this->assertSame(1, Question::where('course_id', $course->id)->whereNull('topic')->count());
+
+        $old = UploadedFile::fake()->createWithContent('old.xlsx', Excel::raw(
+            new TemplateSheet('questions', array_slice(QuestionsTemplateExport::HEADINGS, 0, 8), [['What is a cell?', 'A unit', 'A tissue', '', '', '', '', 'A']]),
+            ExcelType::XLSX
+        ));
+
+        $this->post('/api/questions/upload', ['course_id' => $course->id, 'file' => $old], $headers)
+            ->assertOk()->assertJsonPath('data.created', 1);
+    }
 }

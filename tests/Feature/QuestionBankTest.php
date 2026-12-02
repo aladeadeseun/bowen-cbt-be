@@ -141,4 +141,25 @@ class QuestionBankTest extends TestCase
         $this->getJson('/api/questions/courses/add', $this->headersFor(User::factory()->admin()->create()))
             ->assertOk()->assertJsonCount(3, 'data');
     }
+
+    public function test_topic_is_saved_reuses_existing_spelling_and_filters_the_bank(): void
+    {
+        $headers = $this->headersFor(User::factory()->admin()->create());
+        $course = Course::factory()->create();
+
+        $this->postJson('/api/questions', [...$this->payload($course, 'Q one'), 'topic' => '  Cell   Biology '], $headers)->assertCreated();
+        $this->postJson('/api/questions', [...$this->payload($course, 'Q two'), 'topic' => 'cell biology'], $headers)->assertCreated();
+        $this->postJson('/api/questions', [...$this->payload($course, 'Q three'), 'topic' => 'Genetics'], $headers)->assertCreated();
+        $this->postJson('/api/questions', $this->payload($course, 'Q four'), $headers)->assertCreated();
+
+        $this->assertSame(2, Question::where('topic', 'Cell Biology')->count());
+
+        $this->getJson("/api/questions/topics/{$course->id}", $headers)
+            ->assertOk()->assertExactJson(['success' => true, 'message' => 'Topics retrieved successfully.', 'data' => ['Cell Biology', 'Genetics']]);
+
+        $this->getJson("/api/questions?course_id={$course->id}&topic=Cell%20Biology", $headers)
+            ->assertOk()->assertJsonCount(2, 'data.item_list');
+        $this->getJson("/api/questions?course_id={$course->id}&topic=__none__", $headers)
+            ->assertOk()->assertJsonCount(1, 'data.item_list');
+    }
 }

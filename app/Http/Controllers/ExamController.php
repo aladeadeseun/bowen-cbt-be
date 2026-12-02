@@ -82,6 +82,11 @@ class ExamController extends Controller
         );
     }
 
+    public function getExamQuestionTopics(string|int $id)
+    {
+        return ApiResponse::success($this->service->getExamQuestionTopics($id), 'Question topics retrieved successfully.');
+    }
+
     public function getStudentExamResult(Request $request, string|int $id)
     {
         return ApiResponse::success(

@@ -294,10 +294,27 @@ class ExamService extends BaseService
 
         // $query->latest()->paginate($this->getPerPage($request));
 
-        return Question::select('id', 'question', 'is_active')
-            ->where('course_id', $exam->course_id)
-            ->latest()
+        $query = Question::select('id', 'question', 'topic', 'is_active')
+            ->where('course_id', $exam->course_id);
+
+        QuestionService::applyTopicFilter($query, $request->input('topic'));
+
+        return $query->latest()
             ->paginate($this->getPerPage($request));
+    }
+
+    /**
+     * Topics in the exam course's question bank, for filtering questions when setting the exam.
+     *
+     * @return array<int, string>
+     */
+    public function getExamQuestionTopics(string|int $id): array
+    {
+        $this->checkPermission(ExamEnum::ADD_QUESTION->value);
+
+        Helper::isNumeric($id);
+
+        return QuestionService::topicsForCourse(Exam::findOrFail($id)->course_id);
     }
 
     // This are the student eligible to be added to exam

@@ -75,22 +75,42 @@ class ExamStudentTest extends TestCase
         return "/api/exams/{$this->exam->id}/students{$suffix}";
     }
 
-    public function test_candidates_default_to_active_students_in_course_level_and_departments(): void
+    private function candidatesUrl(Department $department, Level $level): string
+    {
+        return $this->url("/candidates?faculty_id={$department->faculty_id}&department_id={$department->id}&level_id={$level->id}");
+    }
+
+    public function test_candidates_need_faculty_department_and_level(): void
+    {
+        $this->getJson($this->url('/candidates'), $this->headers)->assertUnprocessable()
+            ->assertJsonValidationErrors(['faculty_id', 'department_id', 'level_id']);
+
+        $other = Department::factory()->create();
+        $this->getJson($this->url("/candidates?faculty_id={$other->faculty_id}&department_id={$this->anatomy->id}&level_id={$this->level->id}"), $this->headers)
+            ->assertUnprocessable()->assertJsonValidationErrors(['department_id']);
+    }
+
+    public function test_candidates_are_active_session_students_in_the_chosen_group_not_on_the_exam(): void
     {
         $match = $this->enroll($this->anatomy, $this->level);
+        $onExam = $this->enroll($this->anatomy, $this->level);
+        $this->exam->students()->attach($onExam->student_id);
         $this->enroll(Department::factory()->create(), $this->level);
         $this->enroll($this->anatomy, Level::factory()->create(['sequence_level' => 1]));
         $this->enroll($this->anatomy, $this->level, 'withdrawn');
+        $this->enroll($this->anatomy, $this->level, session: AcademicSession::factory()->create());
 
-        $this->getJson($this->url('/candidates'), $this->headers)
+        $this->getJson($this->candidatesUrl($this->anatomy, $this->level), $this->headers)
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $match->id);
     }
 
-    public function test_search_finds_carry_over_students_and_they_can_be_added_listed_and_removed(): void
+    public function test_carry_over_students_are_loaded_under_their_own_group_and_can_be_added_listed_and_removed(): void
     {
-        $carry = $this->enroll(Department::factory()->create(), Level::factory()->create(['sequence_level' => 4]), matric: 'MMC/21/0777');
+        $dept = Department::factory()->create();
+        $level = Level::factory()->create(['sequence_level' => 4]);
+        $carry = $this->enroll($dept, $level);
 
-        $this->getJson($this->url('/candidates?search=21/0777'), $this->headers)
+        $this->getJson($this->candidatesUrl($dept, $level), $this->headers)
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $carry->id);
 
         $this->postJson($this->url(), ['enrollment_ids' => [$carry->id]], $this->headers)
@@ -98,7 +118,6 @@ class ExamStudentTest extends TestCase
 
         $this->getJson($this->url(), $this->headers)
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $carry->id);
-        $this->assertSame(1, $this->exam->loadCount('students')->students_count);
 
         $this->deleteJson($this->url(), ['enrollment_ids' => [$carry->id]], $this->headers)->assertOk();
         $this->assertSame(0, $this->exam->students()->count());
@@ -111,20 +130,6 @@ class ExamStudentTest extends TestCase
 
         $this->postJson($this->url(), ['enrollment_ids' => [$old->id, $withdrawn->id]], $this->headers)
             ->assertOk()->assertJsonPath('data.added', 0);
-    }
-
-    public function test_bulk_adds_level_across_several_departments(): void
-    {
-        $medicine = Department::factory()->create();
-        $a = $this->enroll($this->anatomy, $this->level);
-        $b = $this->enroll($medicine, $this->level);
-        $this->enroll(Department::factory()->create(), $this->level);
-        $this->exam->students()->attach($a->student_id);
-
-        $this->postJson($this->url('/bulk'), ['level_id' => $this->level->id, 'department_ids' => [$this->anatomy->id, $medicine->id]], $this->headers)
-            ->assertOk()->assertJsonPath('data.added', 1)->assertJsonPath('data.already_added', 1);
-
-        $this->assertEqualsCanonicalizing([$a->student_id, $b->student_id], $this->exam->students()->pluck('students.id')->all());
     }
 
     public function test_excel_upload_adds_students_and_rejects_invalid_files(): void
@@ -151,7 +156,6 @@ class ExamStudentTest extends TestCase
         $this->exam->update(['ends_at' => now()->subMinute()->toDateTimeString()]);
 
         $this->postJson($this->url(), ['enrollment_ids' => [$enrollment->id]], $this->headers)->assertStatus(400);
-        $this->postJson($this->url('/bulk'), ['level_id' => $this->level->id, 'department_ids' => [$this->anatomy->id]], $this->headers)->assertStatus(400);
         $this->assertSame(0, $this->exam->students()->count());
 
         $this->exam->update(['ends_at' => now()->addHour()->toDateTimeString()]);
