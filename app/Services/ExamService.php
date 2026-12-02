@@ -11,7 +11,6 @@ use App\Exception\ValidationBagsException;
 use App\Exports\ExamResultExport;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
-use App\Models\ExamStudent;
 use App\Models\Question;
 use App\Rules\ActiveCurrentSession;
 use App\Utility\Helper;
@@ -265,73 +264,6 @@ class ExamService extends BaseService
         return Exam::with(['questions:id,question,is_active'])->select('id')->findOrFail($exam->id);
     }
 
-    public function addStudent(Request $request, string|int $id)
-    {
-
-        $this->checkPermission(ExamEnum::ADD_STUDENT->value);
-
-        $exam = $this->model->findOrFail($id);
-
-        $eligibleStudentIds = $exam->eligibleEnrollments()->pluck('student_id')->all();
-
-        $data = $request->validate([
-            'student_ids' => ['array'],
-            'student_ids.*' => ['integer', 'required', Rule::in($eligibleStudentIds)],
-        ], [
-            'student_ids.*.in' => 'Only students added to this course for the exam session can be added to the exam.',
-        ]);
-
-        /**
-         * Why sync() is perfect for this:
-         *
-         * It looks at the array of IDs you pass.
-         *
-         * Any ID currently in the pivot table for that exam that is not in your array gets deleted/detached.
-         *
-         * Any ID in your array that isn't currently there gets attached.
-         *
-         * Any ID that is already there remains untouched.
-         *
-         * It handles everything in a single, clean database operation!
-         */
-        $exam->students()->sync($data['student_ids']);
-
-        /**
-         * This line of code adds or updates a specific question relationship on an exam's many-to-many pivot table without deleting any of the existing questions already linked to that exam.
-         *
-         * Here is a detailed breakdown of how each part works:
-         *
-         * 1. $exam->questions()
-         * This accesses the many-to-many relationship method defined on your Exam model (which connects exams to questions via a pivot table, usually named exam_question).
-         *
-         * 2. syncWithoutDetaching()
-         * Unlike standard sync() (which completely wipes out old relations not included in your new list) or attach() (which can cause duplicate entry errors if the ID is already attached), syncWithoutDetaching() behaves like this:
-         *
-         * If the question is already attached: It leaves it alone (or updates its pivot data if specified).
-         *
-         * If the question is NOT yet attached: It adds it to the pivot table.
-         *
-         * Other existing questions: Any other questions already linked to this exam that are not mentioned in this method call remain untouched and safe.
-         *
-         * 3. [$questionId => $pivotData] (The Argument)
-         *
-         * This is an associative array used when your pivot table has extra columns (additional fields besides just the foreign keys, such as score, section_number, or sort_order).
-         *
-         * The Key ($questionId): The primary ID of the question you want to sync (e.g., 12).
-         *
-         * The Value ($pivotData): An array of extra column data to save into the pivot table row for that relationship.
-         */
-        // $exam->questions()->syncWithoutDetaching([
-        //     $questionId => $pivotData,
-        // ]);
-
-        // return $exam->fresh(
-        //     $this->defaultRelations
-        // );
-
-        return ExamStudent::select('student_id')->where('exam_id', $exam->id)->get();
-    }
-
     public function getOneExam(string|int $id): Exam
     {
         return $this->model->newQuery()
@@ -369,29 +301,6 @@ class ExamService extends BaseService
     }
 
     // This are the student eligible to be added to exam
-    public function getExamStudents(Request $request, string|int $id)
-    {
-
-        $this->checkPermission(ExamEnum::ADD_STUDENT->value);
-
-        Helper::isNumeric($id);
-
-        $exam = Exam::findOrFail($id);
-
-        return [
-            'student_enrollments' => (
-                $exam->eligibleEnrollments()
-                    ->with([
-                        'student:id,first_name,last_name,matric_number,photo,middle_name,department_id',
-                        'student.department:id,name,code',
-                    ])
-                    ->select('student_id', 'id', 'status')
-                    ->get()
-            ),
-            'student_added_to_exam' => ExamStudent::select('student_id')->where('exam_id', $exam->id)->get(),
-        ];
-    }
-
     public function getStudentExamResult(Request $request, string|int $exam_id)
     {
 

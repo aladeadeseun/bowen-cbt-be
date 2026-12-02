@@ -85,14 +85,14 @@ class StudentAuthService
             $now = now();
 
             // select available exam
-            // exams for the courses this enrollment has been added to
+            // exams the admin added this student to, in the student's current session
             $availableExams = Exam::select(
                 'id', 'ends_at',
                 'starts_at',
                 'course_id',
                 'academic_session_id'
             )
-                ->whereIn('course_id', $studentEnrollment->courses()->select('courses.id'))
+                ->whereHas('students', fn ($q) => $q->where('students.id', $student->id))
                 ->where('academic_session_id', $studentEnrollment->academic_session_id)
                 ->where('starts_at', '<=', $now)
                 ->where('ends_at', '>=', $now)

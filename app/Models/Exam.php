@@ -50,14 +50,14 @@ class Exam extends Model
     }
 
     /**
-     * Enrollments eligible for this exam: active in the exam's session and added to the exam's course.
+     * Enrollments eligible for this exam: added to the exam and active in the exam's session.
      */
     public function eligibleEnrollments(): Builder
     {
         return StudentEnrollment::query()
             ->where('academic_session_id', $this->academic_session_id)
             ->where('status', StudentEnrollmentEnum::ACTIVE->value)
-            ->whereHas('courses', fn (Builder $q) => $q->where('courses.id', $this->course_id));
+            ->whereIn('student_id', ExamStudent::select('student_id')->where('exam_id', $this->id));
     }
 
     public function questions(): BelongsToMany
@@ -93,7 +93,7 @@ class Exam extends Model
             'student_id',
             'id',
             'id'
-        );
+        )->withTimestamps();
     }
 
     public function credentials(): HasMany

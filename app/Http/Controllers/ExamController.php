@@ -1,7 +1,7 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Services\ExamService;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
@@ -12,23 +12,25 @@ class ExamController extends Controller
         protected ExamService $service
     ) {}
 
-    function index(Request $request){
+    public function index(Request $request)
+    {
         return ApiResponse::paginated(
             $this->service->paginateExams($request)
         );
     }
 
-    function store(Request $request){
-        //academic_session_id
-        
-        //instructions
-        //duration_minutes
-        //total_marks
-        //starts_at
-        //ends_at
-        //randomize_questions
-        //randomize_options
-        //show_result_to_students
+    public function store(Request $request)
+    {
+        // academic_session_id
+
+        // instructions
+        // duration_minutes
+        // total_marks
+        // starts_at
+        // ends_at
+        // randomize_questions
+        // randomize_options
+        // show_result_to_students
         //
         return ApiResponse::created(
             $this->service->createExam($request),
@@ -36,94 +38,86 @@ class ExamController extends Controller
         );
     }
 
-    function update(Request $request, string | int $id){
-    
+    public function update(Request $request, string|int $id)
+    {
+
         return ApiResponse::success(
             $this->service->updateExam($request, $id),
             'Exam successfully updated.'
         );
     }
 
-    function addQuestionToExam(Request $request, string | int $id){
+    public function addQuestionToExam(Request $request, string|int $id)
+    {
         return ApiResponse::success(
             $this->service->addQuestion(
                 $request,
                 $id
             ),
-            "Question added to exam successfully."
+            'Question added to exam successfully.'
         );
     }
 
-    function getOneExam(Request $request, string | int $id){
+    public function getOneExam(Request $request, string|int $id)
+    {
         return ApiResponse::success(
             $this->service->getOneExam($id),
-            "Exam retrieved successfully"
+            'Exam retrieved successfully'
         );
     }
 
-    function getQuestionAddedToExam(Request $request, string | int $id){
+    public function getQuestionAddedToExam(Request $request, string|int $id)
+    {
         return ApiResponse::success(
             $this->service->getQuestionAddedToExam($request, $id),
-            "Exam question retrieved successfully."
+            'Exam question retrieved successfully.'
         );
     }
 
-    function getExamQuestions(Request $request, string | int $id){
+    public function getExamQuestions(Request $request, string|int $id)
+    {
         return ApiResponse::paginated(
             $this->service->getExamQuestions($request, $id),
-            "Exam question retrieved successfully."
+            'Exam question retrieved successfully.'
         );
     }
 
-    function getExamStudents(Request $request, string | int $id){
-        return ApiResponse::success(
-            $this->service->getExamStudents($request, $id),
-            "Exam student retrieved successfully."
-        );
-    }
-
-    function addStudentToExam(Request $request, string | int $id){
-        return ApiResponse::success(
-            $this->service->addStudent(
-                $request,
-                $id
-            ),
-            "Student added to exam successfully."
-        );
-    }
-
-    function getStudentExamResult(Request $request, string | int $id){
+    public function getStudentExamResult(Request $request, string|int $id)
+    {
         return ApiResponse::success(
             $this->service->getStudentExamResult(
                 $request,
                 $id
             ),
-            "Exam result is successfully retrieved."
+            'Exam result is successfully retrieved.'
         );
     }
 
-    function getStudentForRePermit(Request $request, string | int $id){
+    public function getStudentForRePermit(Request $request, string|int $id)
+    {
         return ApiResponse::success(
             $this->service->getStudentForRePermit(
                 $request,
                 $id
             ),
-            "Exam student is successfully retrieved."
+            'Exam student is successfully retrieved.'
         );
     }
 
-    function rePermitStudent(Request $request, string | int $exam_attempt_id){
-        
+    public function rePermitStudent(Request $request, string|int $exam_attempt_id)
+    {
+
         $this->service->rePermitStudent($request, $exam_attempt_id);
 
         return ApiResponse::success(
             null,
-            "Student successfully repermitted."
+            'Student successfully repermitted.'
         );
     }
 
-    function downloadExamResult(Request $request, int | string $exam_id, string $which){
-        //downloadResult
+    public function downloadExamResult(Request $request, int|string $exam_id, string $which)
+    {
+        // downloadResult
         return $this->service->downloadResult($request, $exam_id, $which);
     }
 }

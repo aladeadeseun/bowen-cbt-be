@@ -492,7 +492,7 @@ class QuestionService extends BaseService
 
         $query = Course::withoutTrashed()
             ->select('id', 'code', 'title', 'level_id', 'semester_id')
-            ->with('level:id,name')
+            ->with(['level:id,name,sequence_level', 'semester:id,name,sequence'])
             ->orderBy('code');
 
         if (! $this->checkPermission($permission, false)) {

@@ -12,5 +12,4 @@ enum CourseEnum: string
     case CREATE_COURSE = 'create courses';
     case EDIT_COURSE = 'edit courses';
     case DELETE_COURSE = 'delete courses';
-    case ASSIGN_STUDENTS = 'assign course students';
 }

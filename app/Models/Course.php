@@ -35,20 +35,6 @@ class Course extends Model
         return $this->belongsToMany(Department::class, 'course_department');
     }
 
-    public function studentCourses(): HasMany
-    {
-        return $this->hasMany(StudentCourse::class);
-    }
-
-    /** Enrollments (student + session) added to this course. */
-    public function enrollments(): BelongsToMany
-    {
-        return $this->belongsToMany(StudentEnrollment::class, 'student_courses')
-            ->using(StudentCourse::class)
-            ->withPivot('id')
-            ->withTimestamps();
-    }
-
     public function lecturerAssignments(): HasMany
     {
         return $this->hasMany(LecturerCourseAssignment::class);

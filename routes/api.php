@@ -3,13 +3,13 @@
 use App\Http\Controllers\AcademicSessionController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CourseController;
-use App\Http\Controllers\CourseStudentController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ExamAccessLogController;
 use App\Http\Controllers\ExamAttemptController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExamCredentialController;
 use App\Http\Controllers\ExamIpRuleController;
+use App\Http\Controllers\ExamStudentController;
 use App\Http\Controllers\ExamTypeController;
 use App\Http\Controllers\FacultyController;
 use App\Http\Controllers\LecturerCourseAssignmentController;
@@ -150,10 +150,6 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
 
         Route::get('courses/download-template', [CourseController::class, 'downloadTemplate']);
         Route::post('courses/upload', [CourseController::class, 'import']);
-        Route::get('courses/{course}/students/candidates', [CourseStudentController::class, 'candidates']);
-        Route::get('courses/{course}/students', [CourseStudentController::class, 'index']);
-        Route::post('courses/{course}/students', [CourseStudentController::class, 'store']);
-        Route::delete('courses/{course}/students', [CourseStudentController::class, 'destroy']);
         Route::apiResource('courses', CourseController::class);
 
         Route::get('lecturer-course-assignments/lecturers', [LecturerCourseAssignmentController::class, 'lecturers']);
@@ -221,15 +217,13 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
             [ExamController::class, 'getExamQuestions']
         );
 
-        Route::get(
-            'exams/{id}/students',
-            [ExamController::class, 'getExamStudents']
-        );
-
-        Route::patch(
-            'exams/{id}/students',
-            [ExamController::class, 'addStudentToExam']
-        );
+        Route::get('exams/students/download-template', [ExamStudentController::class, 'downloadTemplate']);
+        Route::get('exams/{id}/students', [ExamStudentController::class, 'index']);
+        Route::get('exams/{id}/students/candidates', [ExamStudentController::class, 'candidates']);
+        Route::post('exams/{id}/students', [ExamStudentController::class, 'store']);
+        Route::post('exams/{id}/students/bulk', [ExamStudentController::class, 'storeByGroup']);
+        Route::post('exams/{id}/students/upload', [ExamStudentController::class, 'import']);
+        Route::delete('exams/{id}/students', [ExamStudentController::class, 'destroy']);
 
         Route::get(
             'exams/{id}/results',

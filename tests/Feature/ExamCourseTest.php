@@ -70,7 +70,7 @@ class ExamCourseTest extends TestCase
         return Exam::create($this->examPayload());
     }
 
-    private function enrollment(bool $onCourse, ?Level $level = null): StudentEnrollment
+    private function enrollment(?Exam $exam = null, ?Level $level = null): StudentEnrollment
     {
         $enrollment = StudentEnrollment::factory()
             ->for(Student::factory())
@@ -78,9 +78,7 @@ class ExamCourseTest extends TestCase
             ->for($level ?? $this->course->level)
             ->create();
 
-        if ($onCourse) {
-            $this->course->enrollments()->attach($enrollment->id);
-        }
+        $exam?->students()->attach($enrollment->student_id);
 
         return $enrollment;
     }
@@ -133,28 +131,12 @@ class ExamCourseTest extends TestCase
         $this->assertDatabaseHas('exam_questions', ['exam_id' => $exam->id, 'question_id' => $own->id]);
     }
 
-    public function test_eligible_students_are_those_added_to_the_course(): void
-    {
-        $headers = $this->adminHeaders();
-        $exam = $this->createExam();
-        $onCourse = $this->enrollment(onCourse: true);
-        $notOnCourse = $this->enrollment(onCourse: false);
-
-        $this->getJson("/api/exams/{$exam->id}/students", $headers)
-            ->assertOk()
-            ->assertJsonCount(1, 'data.student_enrollments')
-            ->assertJsonPath('data.student_enrollments.0.student_id', $onCourse->student_id);
-
-        $this->patchJson("/api/exams/{$exam->id}/students", ['student_ids' => [$notOnCourse->student_id]], $headers)->assertUnprocessable();
-        $this->patchJson("/api/exams/{$exam->id}/students", ['student_ids' => [$onCourse->student_id]], $headers)->assertOk();
-    }
-
-    public function test_student_dashboard_lists_ongoing_exams_for_their_courses_only(): void
+    public function test_student_dashboard_lists_ongoing_exams_they_were_added_to_only(): void
     {
         $exam = $this->createExam();
-        $enrollment = $this->enrollment(onCourse: true);
+        $enrollment = $this->enrollment($exam);
         // another student's newer enrollment must not leak into this student's dashboard
-        $this->enrollment(onCourse: false);
+        $this->enrollment();
 
         $this->getJson('/api/student/dashboard', ['Authorization' => 'Bearer '.JWTAuth::fromUser($enrollment->student), 'Accept' => 'application/json'])
             ->assertOk()
@@ -163,11 +145,11 @@ class ExamCourseTest extends TestCase
             ->assertJsonPath('data.0.course.code', $this->course->code);
     }
 
-    public function test_student_not_on_course_sees_no_exam_and_cannot_start_it(): void
+    public function test_student_not_added_to_exam_sees_no_exam_and_cannot_start_it(): void
     {
         $exam = $this->createExam();
-        $this->enrollment(onCourse: true);
-        $outsider = $this->enrollment(onCourse: false);
+        $this->enrollment($exam);
+        $outsider = $this->enrollment();
         $headers = ['Authorization' => 'Bearer '.JWTAuth::fromUser($outsider->student), 'Accept' => 'application/json'];
 
         $this->getJson('/api/student/dashboard', $headers)->assertOk()->assertJsonCount(0, 'data');
@@ -180,7 +162,7 @@ class ExamCourseTest extends TestCase
     {
         $headers = $this->adminHeaders();
         $exam = $this->createExam();
-        $enrollment = $this->enrollment(onCourse: true);
+        $enrollment = $this->enrollment($exam);
 
         ExamAttempt::forceCreate([
             'exam_id' => $exam->id,

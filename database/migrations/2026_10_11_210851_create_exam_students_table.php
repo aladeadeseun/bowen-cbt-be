@@ -12,8 +12,6 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('exam_students', function (Blueprint $table) {
-            
-            $table->uuid('id')->primary();
 
             $table->foreignId('exam_id')
                 ->constrained();
