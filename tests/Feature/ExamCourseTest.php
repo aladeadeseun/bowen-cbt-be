@@ -145,6 +145,31 @@ class ExamCourseTest extends TestCase
             ->assertJsonPath('data.0.course.code', $this->course->code);
     }
 
+    public function test_student_exam_history_lists_own_attempts_and_hides_unreleased_scores(): void
+    {
+        $exam = $this->createExam();
+        $enrollment = $this->enrollment($exam);
+        $other = $this->enrollment($exam);
+        $attempt = ['exam_id' => $exam->id, 'attempt_number' => 1, 'started_at' => now(), 'submitted_at' => now(), 'status' => 'submitted', 'score' => 7, 'percentage' => 70];
+        ExamAttempt::create($attempt + ['student_id' => $enrollment->student_id]);
+        ExamAttempt::create($attempt + ['student_id' => $other->student_id]);
+        $headers = ['Authorization' => 'Bearer '.JWTAuth::fromUser($enrollment->student), 'Accept' => 'application/json'];
+
+        $this->getJson('/api/student/exam-history', $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.exam.course.code', $this->course->code)
+            ->assertJsonPath('data.0.result_visible', false)
+            ->assertJsonPath('data.0.score', null);
+
+        $exam->update(['show_result_to_students' => true]);
+
+        $this->getJson('/api/student/exam-history', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.result_visible', true)
+            ->assertJsonPath('data.0.score', '7.00');
+    }
+
     public function test_student_not_added_to_exam_sees_no_exam_and_cannot_start_it(): void
     {
         $exam = $this->createExam();

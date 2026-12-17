@@ -129,6 +129,57 @@ class StudentAuthService
         return $exams;
     }
 
+    /**
+     * Every exam the student has sat, newest first. The score is only sent when
+     * the exam shows results to students or the result has been released.
+     */
+    public function history(Request $request): array
+    {
+        $student = $request->user();
+
+        return ExamAttempt::with([
+            'exam:id,course_id,exam_type_id,academic_session_id,total_marks,duration_minutes,show_result_to_students',
+            'exam.course:id,code,title,level_id,semester_id',
+            'exam.course.level:id,name',
+            'exam.course.semester:id,name',
+            'exam.examType:id,name',
+            'exam.academicSession:id,name',
+        ])
+            ->where('student_id', $student->id)
+            ->whereNotIn('status', [ExamAttemptEnum::NOT_STARTED->value])
+            ->orderByDesc('started_at')
+            ->get()
+            ->filter(fn (ExamAttempt $a) => $a->exam !== null)
+            ->map(function (ExamAttempt $attempt) {
+                $exam = $attempt->exam;
+                $visible = (bool) $exam->show_result_to_students || $attempt->result_released;
+
+                return [
+                    'id' => $attempt->id,
+                    'attempt_number' => $attempt->attempt_number,
+                    'status' => $attempt->status,
+                    'started_at' => $attempt->started_at,
+                    'submitted_at' => $attempt->submitted_at,
+                    'result_visible' => $visible,
+                    'score' => $visible ? $attempt->score : null,
+                    'percentage' => $visible ? $attempt->percentage : null,
+                    'exam' => [
+                        'id' => $exam->id,
+                        'total_marks' => $exam->total_marks,
+                        'duration_minutes' => $exam->duration_minutes,
+                        'course' => $exam->course?->only(['id', 'code', 'title']) + [
+                            'level' => $exam->course?->level?->name,
+                            'semester' => $exam->course?->semester?->name,
+                        ],
+                        'exam_type' => $exam->examType?->name,
+                        'academic_session' => $exam->academicSession?->name,
+                    ],
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
     public function logout(Request $request): void
     {
         Auth::guard('student')->logout();

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AcademicSessionController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\ExamAccessLogController;
@@ -321,6 +322,16 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
         //     [QuestionController::class, 'destroy']
         // );
 
+        // Backup & restore (admin accounts only, enforced in BackupService)
+        Route::get('backups/settings', [BackupController::class, 'getSettings']);
+        Route::put('backups/settings', [BackupController::class, 'updateSettings']);
+        Route::post('backups/upload', [BackupController::class, 'upload']);
+        Route::get('backups', [BackupController::class, 'index']);
+        Route::post('backups', [BackupController::class, 'store']);
+        Route::get('backups/{id}/download', [BackupController::class, 'download']);
+        Route::post('backups/{id}/restore', [BackupController::class, 'restore']);
+        Route::delete('backups/{id}', [BackupController::class, 'destroy']);
+
         Route::get('users/all-permissions', [UserController::class, 'getPermissions']);
         Route::apiResource('users', UserController::class)->only(['store', 'update', 'index']);
         Route::patch('users/{id}/toggle-account', [UserController::class, 'toggleStaffAccount']);
@@ -338,6 +349,7 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
 Route::middleware(['jwt.cookie', 'auth:student'])->group(function () {
     Route::get(uri: '/student/logout', action: [StudentAuthController::class, 'logout']);
     Route::get('/student/dashboard', [StudentAuthController::class, 'dashboard']); // Student viewing available exams
+    Route::get('/student/exam-history', [StudentAuthController::class, 'history']);
     Route::get('/student/exam/{exam_id}', [ExamAttemptController::class, 'start']);
     Route::put(
         'student/exam-attempts/{attempt_id}/answers/{question_id}',
