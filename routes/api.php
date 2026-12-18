@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcademicSessionController;
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\CourseController;
@@ -55,7 +56,7 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
     Route::middleware([
         'has.change.psd.is.active',
         'add.perm.to.req',
-        'log.admin.activity',
+        'log.activity',
     ])->group(function () {
 
         Route::apiResource(
@@ -287,10 +288,8 @@ Route::middleware(['jwt.cookie', 'auth:api'])->group(function () {
             [ExamAccessLogController::class, 'index']
         );
 
-        // Route::get(
-        //     'audit-logs',
-        //     [AuditLogController::class, 'index']
-        // );
+        Route::get('activity-logs', [ActivityLogController::class, 'index']);
+        Route::get('activity-logs/filters', [ActivityLogController::class, 'filters']);
 
         Route::post(
             'exam-attempts/{id}/re-permit',

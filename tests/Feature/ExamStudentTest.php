@@ -53,6 +53,7 @@ class ExamStudentTest extends TestCase
             'academic_session_id' => $this->session->id,
             'exam_type_id' => ExamType::create(['name' => 'FIRST SEMESTER EXAM'])->id,
             'course_id' => $course->id,
+            'semester_id' => $course->semester_id,
             'duration_minutes' => 60,
             'total_marks' => 1,
             'starts_at' => now()->subHour()->toDateTimeString(),

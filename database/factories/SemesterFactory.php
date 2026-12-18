@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\SemesterTypeEnum;
 use App\Models\Semester;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,6 +21,12 @@ class SemesterFactory extends Factory
         return [
             'sequence' => $sequence = fake()->unique()->numberBetween(1, 9),
             'name' => 'SEMESTER '.$sequence,
+            'type' => SemesterTypeEnum::REGULAR->value,
         ];
+    }
+
+    public function resit(): static
+    {
+        return $this->state(['type' => SemesterTypeEnum::RESIT->value]);
     }
 }

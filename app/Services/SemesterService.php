@@ -4,13 +4,16 @@ namespace App\Services;
 
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\SemesterEnum;
+use App\Enums\SemesterTypeEnum;
 use App\Exception\AppException;
+use App\Exception\ValidationBagsException;
 use App\Models\AcademicSession;
 use App\Models\Semester;
 use App\Utility\Helper;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Enum;
 
 class SemesterService extends BaseService
 {
@@ -27,7 +30,7 @@ class SemesterService extends BaseService
     public function getSemesters(Request $request): Collection
     {
         return $this->model->newQuery()
-            ->withCount('courses')
+            ->withCount(['courses', 'exams'])
             ->orderBy('sequence')
             ->get();
     }
@@ -38,37 +41,48 @@ class SemesterService extends BaseService
 
         $data = $this->validateSemester($request);
 
-        return $this->createWithUnique($data, 'sequence', $data['sequence'])->loadCount('courses');
+        return $this->createWithUnique($data, 'sequence', $data['sequence'])->loadCount(['courses', 'exams']);
     }
 
     public function updateSemester(Request $request, int|string $id): Semester
     {
         $this->checkPermission(SemesterEnum::EDIT_SEMESTER->value);
 
-        $semester = $this->model->findOrFail($id);
+        $semester = $this->model->withCount(['courses', 'exams'])->findOrFail($id);
 
-        $semester->update($this->validateSemester($request, $semester->id));
+        $data = $this->validateSemester($request, $semester->id);
 
-        return $semester->fresh()->loadCount('courses');
+        if ($data['type'] !== $semester->type->value) {
+            // courses belong to regular semesters only, and existing exams were checked against the old type
+            if ($semester->courses_count > 0 || $semester->exams_count > 0) {
+                throw new ValidationBagsException('Semester update error.', [
+                    'type' => ['The type cannot be changed while the semester has courses or exams.'],
+                ]);
+            }
+        }
+
+        $semester->update($data);
+
+        return $semester->fresh()->loadCount(['courses', 'exams']);
     }
 
     public function deleteSemester(int|string $id): void
     {
         $this->checkPermission(SemesterEnum::DELETE_SEMESTER->value);
 
-        $semester = $this->model->withCount('courses')->findOrFail($id);
+        $semester = $this->model->withCount(['courses', 'exams'])->findOrFail($id);
 
         $isCurrent = AcademicSession::where('current_semester_id', $semester->id)->exists();
 
-        if ($semester->courses_count > 0 || $isCurrent) {
-            throw new AppException('Semester still has courses or is the current semester of a session and cannot be deleted.');
+        if ($semester->courses_count > 0 || $semester->exams_count > 0 || $isCurrent) {
+            throw new AppException('Semester still has courses or exams, or is the current semester of a session, and cannot be deleted.');
         }
 
         $semester->delete();
     }
 
     /**
-     * @return array{name: string, sequence: int}
+     * @return array{name: string, sequence: int, type: string}
      */
     private function validateSemester(Request $request, ?int $ignoreId = null): array
     {
@@ -83,6 +97,7 @@ class SemesterService extends BaseService
                 'required', 'integer', 'between:1,9',
                 Rule::unique('semesters', 'sequence')->withoutTrashed()->ignore($ignoreId),
             ],
+            'type' => ['required', new Enum(SemesterTypeEnum::class)],
         ], [], ['sequence' => 'order']);
     }
 }

@@ -9,6 +9,7 @@ use App\Exception\AppException;
 use App\Exception\ValidationBagsException;
 use App\Models\AcademicSession;
 use App\Models\Level;
+use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Utility\Helper;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,27 +72,44 @@ class StudentEnrollmentService extends BaseService
         return $this->filterByDepartment($query, $request)->get();
     }
 
+    /**
+     * Move newly added students (not promoted ones) to a different level, department, or both.
+     * Level is on the enrollment; department (and so faculty) is on the student.
+     */
     public function reassignStudents(Request $request)
     {
         $this->checkPermission(StudentEnum::REASSIGN_STUDENT->value);
 
         $validated = $request->validate([
-            'enrollment_ids' => 'required|array',
-            'enrollment_ids.*' => 'exists:student_enrollments,id',
-            'level_id' => ['required', 'integer', Rule::exists('levels', 'id')->withoutTrashed()],
-        ], [], ['level_id' => 'level']);
+            'enrollment_ids' => 'required|array|min:1',
+            'enrollment_ids.*' => 'integer|exists:student_enrollments,id',
+            'level_id' => ['nullable', 'required_without:department_id', 'integer', Rule::exists('levels', 'id')->withoutTrashed()],
+            'department_id' => ['nullable', 'required_without:level_id', 'integer', Rule::exists('departments', 'id')->withoutTrashed()],
+        ], [
+            'level_id.required_without' => 'Select a new level, a new department, or both.',
+            'department_id.required_without' => 'Select a new level, a new department, or both.',
+        ], ['level_id' => 'level', 'department_id' => 'department']);
 
-        $updateData = ['level_id' => $validated['level_id']];
+        $levelId = $validated['level_id'] ?? null;
+        $departmentId = $validated['department_id'] ?? null;
 
-        // Only re-assign recently uploaded student
-        StudentEnrollment::whereIn('id', $validated['enrollment_ids'])
-            ->whereNull('promoted_from_enrollment_id')
-            ->update($updateData);
-
-        return StudentEnrollment::select('id')
+        // Only re-assign recently uploaded students
+        $enrollments = StudentEnrollment::select('id', 'student_id')
             ->whereIn('id', $validated['enrollment_ids'])
-            ->where('level_id', $validated['level_id'])
+            ->whereNull('promoted_from_enrollment_id')
             ->get();
+
+        DB::transaction(function () use ($enrollments, $levelId, $departmentId) {
+            if ($levelId) {
+                StudentEnrollment::whereIn('id', $enrollments->pluck('id'))->update(['level_id' => $levelId]);
+            }
+
+            if ($departmentId) {
+                Student::whereIn('id', $enrollments->pluck('student_id'))->update(['department_id' => $departmentId]);
+            }
+        });
+
+        return $enrollments->map(fn (StudentEnrollment $e) => ['id' => $e->id])->values();
     }
 
     public function changeStatus(Request $request, string|int $level_id)

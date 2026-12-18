@@ -15,6 +15,8 @@ return new class extends Migration
 
             // Ordering within a session: First = 1, Second = 2, ...
             $table->unsignedTinyInteger('sequence')->unique();
+            // regular: courses are taught in it; resit (e.g. ERP): exams for courses from any semester
+            $table->string('type', 20)->default('regular');
 
             $table->softDeletes();
             $table->timestamps();

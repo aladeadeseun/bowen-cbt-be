@@ -125,6 +125,43 @@ class StudentEnrollmentTest extends TestCase
         $this->assertSame($this->level200->id, $enrollment->fresh()->level_id);
     }
 
+    public function test_new_students_can_be_reassigned_to_another_department_and_level(): void
+    {
+        $session = AcademicSession::factory()->current()->create(['name' => '2026/2027']);
+        $enrollment = $this->enrollStudent($session, $this->level100);
+        $nursing = Department::factory()->create();
+
+        // department only: level stays
+        $this->patchJson('/api/students/enrollments/re-assign', [
+            'enrollment_ids' => [$enrollment->id],
+            'department_id' => $nursing->id,
+        ], $this->headers)->assertOk();
+
+        $this->assertSame($nursing->id, $enrollment->student->fresh()->department_id);
+        $this->assertSame($this->level100->id, $enrollment->fresh()->level_id);
+
+        // both at once
+        $anatomy = Department::factory()->create();
+        $this->patchJson('/api/students/enrollments/re-assign', [
+            'enrollment_ids' => [$enrollment->id],
+            'department_id' => $anatomy->id,
+            'level_id' => $this->level200->id,
+        ], $this->headers)->assertOk();
+
+        $this->assertSame($anatomy->id, $enrollment->student->fresh()->department_id);
+        $this->assertSame($this->level200->id, $enrollment->fresh()->level_id);
+    }
+
+    public function test_reassignment_needs_a_new_level_or_department(): void
+    {
+        $session = AcademicSession::factory()->current()->create(['name' => '2026/2027']);
+        $enrollment = $this->enrollStudent($session, $this->level100);
+
+        $this->patchJson('/api/students/enrollments/re-assign', [
+            'enrollment_ids' => [$enrollment->id],
+        ], $this->headers)->assertUnprocessable();
+    }
+
     public function test_status_can_be_changed_for_a_level(): void
     {
         $session = AcademicSession::factory()->current()->create(['name' => '2026/2027']);

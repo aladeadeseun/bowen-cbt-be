@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ActivityLog;
 use App\Services\BackupService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -15,3 +16,6 @@ Schedule::call(fn () => app(BackupService::class)->runScheduledIfDue())
     ->everyMinute()
     ->name('scheduled-backup')
     ->withoutOverlapping();
+
+// Activity log retention: removes entries older than ACTIVITY_LOG_RETENTION_DAYS (default 365).
+Schedule::command('model:prune', ['--model' => [ActivityLog::class]])->daily();

@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Enums\SemesterTypeEnum;
 use App\Models\Department;
 use App\Models\Level;
 use App\Models\Semester;
@@ -23,7 +24,7 @@ class CoursesTemplateExport implements Export, WithMultipleSheets
     {
         $levels = Level::orderBy('sequence_level')->pluck('name')->map(fn ($n) => [$n])->all();
 
-        $semesters = Semester::orderBy('sequence')->pluck('name')->map(fn ($n) => [$n])->all();
+        $semesters = Semester::where('type', SemesterTypeEnum::REGULAR->value)->orderBy('sequence')->pluck('name')->map(fn ($n) => [$n])->all();
 
         $departments = Department::with('faculty:id,name')->orderBy('code')->get()
             ->map(fn (Department $d) => [$d->code, $d->name, $d->faculty?->name])->all();
@@ -33,7 +34,7 @@ class CoursesTemplateExport implements Export, WithMultipleSheets
                 ['ANA 201', 'GROSS ANATOMY I', $levels[0][0] ?? '200 Level', $semesters[0][0] ?? 'FIRST SEMESTER', '3', $departments[0][0] ?? 'ANA'],
             ]),
             new TemplateSheet('instructions', ['column', 'what to enter'], [
-                ['code', 'Course code such as ANA 201 or GST 101. An existing code updates that course.'],
+                ['code', 'Course code such as GST 111, ANA: 201 or BUI-LIB 101. An existing code updates that course.'],
                 ['title', 'Course title.'],
                 ['level', 'Level name exactly as on the "levels" sheet.'],
                 ['semester', 'Semester name exactly as on the "semesters" sheet.'],

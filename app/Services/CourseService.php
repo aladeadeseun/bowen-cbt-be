@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\CourseEnum;
+use App\Enums\SemesterTypeEnum;
 use App\Exception\AppException;
 use App\Exception\ImportException;
 use App\Exports\CoursesTemplateExport;
@@ -143,7 +144,8 @@ class CourseService extends BaseService
             throw new AppException('The file is missing these columns: '.implode(', ', $missing).'. Download a new template.');
         }
 
-        $semesterIds = Semester::pluck('id', 'name')->mapWithKeys(fn ($id, $name) => [strtolower(trim($name)) => $id]);
+        // courses are taught in regular semesters only; a resit period (ERP) takes courses from any of them
+        $semesterIds = Semester::where('type', SemesterTypeEnum::REGULAR->value)->pluck('id', 'name')->mapWithKeys(fn ($id, $name) => [strtolower(trim($name)) => $id]);
         $levelIds = Level::pluck('id', 'name')->mapWithKeys(fn ($id, $name) => [strtolower(trim($name)) => $id]);
         $departmentIds = Department::pluck('id', 'code')->mapWithKeys(fn ($id, $code) => [strtoupper(trim($code)) => $id]);
         $existingCodes = $this->model->pluck('id', 'code');
@@ -169,14 +171,14 @@ class CourseService extends BaseService
             ];
 
             $validator = Validator::make($data, [
-                'code' => ['required', 'string', 'max:20', 'regex:/^[A-Z]{2,5} \d{3}[A-Z]?$/'],
+                'code' => ['required', 'string', 'max:20', 'regex:/^[A-Z]{2,5}(-[A-Z]{2,5})?:? \d{3}[A-Z]?$/'],
                 'title' => ['required', 'string', 'max:200'],
                 'level_id' => ['required'],
                 'semester_id' => ['required'],
                 'units' => ['required', 'integer', 'between:0,20'],
                 'department_ids' => ['required', 'array', 'min:1'],
             ], [
-                'code.regex' => 'invalid course code (use a format such as ANA 201)',
+                'code.regex' => 'invalid course code (use a format such as GST 111, ANA: 201 or BUI-LIB 101)',
                 'level_id.required' => "unknown level \"{$row['level']}\"",
                 'semester_id.required' => "unknown semester \"{$row['semester']}\"",
                 'department_ids.*' => 'at least one valid department code is required',
@@ -240,9 +242,10 @@ class CourseService extends BaseService
             return $code;
         }
 
+        // "bui - lib101" -> "BUI-LIB 101", "ana:201" -> "ANA: 201": drop spaces, then one space before the number
         $code = preg_replace('/\s+/', '', strtoupper(trim($code)));
 
-        return preg_replace('/^([A-Z]+)(\d+[A-Z]?)$/', '$1 $2', $code);
+        return preg_replace('/^([A-Z]+(?:-[A-Z]+)?:?)(\d+[A-Z]?)$/', '$1 $2', $code);
     }
 
     /**
@@ -257,18 +260,23 @@ class CourseService extends BaseService
 
         return $request->validate([
             'code' => [
-                'required', 'string', 'max:20', 'regex:/^[A-Z]{2,5} \d{3}[A-Z]?$/',
+                'required', 'string', 'max:20', 'regex:/^[A-Z]{2,5}(-[A-Z]{2,5})?:? \d{3}[A-Z]?$/',
                 Rule::unique('courses', 'code')->withoutTrashed()->ignore($ignoreId),
             ],
             'title' => ['required', 'string', 'max:200'],
             'level_id' => ['required', 'integer', Rule::exists('levels', 'id')->withoutTrashed()],
-            'semester_id' => ['required', 'integer', Rule::exists('semesters', 'id')->withoutTrashed()],
+            'semester_id' => [
+                'required', 'integer',
+                // a resit period (ERP) has no courses of its own
+                Rule::exists('semesters', 'id')->withoutTrashed()->where('type', SemesterTypeEnum::REGULAR->value),
+            ],
             'units' => ['required', 'integer', 'between:0,20'],
             'department_ids' => ['required', 'array', 'min:1'],
             'department_ids.*' => ['integer', 'distinct', Rule::exists('departments', 'id')->withoutTrashed()],
         ], [
-            'code.regex' => 'Invalid course code. Use a format such as ANA 201 or GST 101.',
+            'code.regex' => 'Invalid course code. Use a format such as GST 111, ANA: 201 or BUI-LIB 101.',
             'department_ids.required' => 'Select at least one department offering this course.',
+            'semester_id.exists' => 'Select the regular semester the course is taught in. Resit periods such as ERP take courses from any semester.',
         ], [
             'level_id' => 'level',
             'semester_id' => 'semester',

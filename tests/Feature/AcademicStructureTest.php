@@ -164,20 +164,65 @@ class AcademicStructureTest extends TestCase
     {
         $headers = $this->adminHeaders();
 
-        $id = $this->postJson('/api/semesters', ['name' => 'First Semester', 'sequence' => 1], $headers)
+        $id = $this->postJson('/api/semesters', ['name' => 'First Semester', 'sequence' => 1, 'type' => 'regular'], $headers)
             ->assertCreated()
             ->assertJsonPath('data.name', 'FIRST SEMESTER')
             ->json('data.id');
 
-        $this->postJson('/api/semesters', ['name' => 'Another', 'sequence' => 1], $headers)
+        $this->postJson('/api/semesters', ['name' => 'Another', 'sequence' => 1, 'type' => 'regular'], $headers)
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['sequence'], 'errors');
 
-        $this->putJson("/api/semesters/{$id}", ['name' => 'Harmattan Semester', 'sequence' => 1], $headers)
+        $this->putJson("/api/semesters/{$id}", ['name' => 'Harmattan Semester', 'sequence' => 1, 'type' => 'regular'], $headers)
             ->assertOk()
             ->assertJsonPath('data.name', 'HARMATTAN SEMESTER');
 
         $this->getJson('/api/semesters', $headers)->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_semester_type_cannot_change_once_it_has_courses(): void
+    {
+        $course = Course::factory()->create();
+        $semester = $course->semester;
+
+        $this->putJson("/api/semesters/{$semester->id}", ['name' => $semester->name, 'sequence' => $semester->sequence, 'type' => 'resit'], $this->adminHeaders())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('type');
+    }
+
+    public function test_hyphenated_course_codes_are_accepted_and_normalised(): void
+    {
+        $headers = $this->adminHeaders();
+        $level = Level::factory()->create();
+        $semester = Semester::factory()->create();
+        $department = Department::factory()->create();
+        $payload = ['title' => 'Library Studies', 'level_id' => $level->id, 'semester_id' => $semester->id, 'units' => 1, 'department_ids' => [$department->id]];
+
+        $this->postJson('/api/courses', ['code' => 'bui - lib101', ...$payload], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.code', 'BUI-LIB 101');
+
+        $this->postJson('/api/courses', ['code' => 'ana :201', ...$payload], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.code', 'ANA: 201');
+
+        $this->postJson('/api/courses', ['code' => 'BUI-LIB-X 101', ...$payload], $headers)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+    }
+
+    public function test_course_cannot_be_put_in_a_resit_semester(): void
+    {
+        $erp = Semester::factory()->resit()->create();
+        $level = Level::factory()->create();
+        $department = Department::factory()->create();
+
+        $this->postJson('/api/courses', [
+            'code' => 'ANA 201', 'title' => 'Gross Anatomy I', 'level_id' => $level->id,
+            'semester_id' => $erp->id, 'units' => 3, 'department_ids' => [$department->id],
+        ], $this->adminHeaders())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('semester_id');
     }
 
     public function test_semester_with_courses_cannot_be_deleted(): void

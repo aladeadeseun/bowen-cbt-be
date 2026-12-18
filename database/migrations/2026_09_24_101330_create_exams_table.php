@@ -18,6 +18,11 @@ return new class extends Migration
             $table->foreignId('course_id')
                 ->constrained();
 
+            // The semester the exam is sat in. Usually the course's own semester; in a resit
+            // period (ERP) it may differ, e.g. a First Semester course re-sat in ERP.
+            $table->foreignId('semester_id')
+                ->constrained();
+
             $table->foreignId('exam_type_id')
                 ->constrained('exam_types');
 
@@ -38,6 +43,8 @@ return new class extends Migration
             $table->boolean('has_credentials')->default(false);
 
             $table->timestamps();
+
+            $table->unique(['academic_session_id', 'semester_id', 'course_id', 'exam_type_id'], 'exams_session_semester_course_type_unique');
         });
     }
 

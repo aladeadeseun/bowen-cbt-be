@@ -9,9 +9,11 @@ use App\Enums\Permissions\ExamEnum;
 use App\Exception\AppException;
 use App\Exception\ValidationBagsException;
 use App\Exports\ExamResultExport;
+use App\Models\Course;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\Question;
+use App\Models\Semester;
 use App\Rules\ActiveCurrentSession;
 use App\Utility\Helper;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -32,11 +34,51 @@ class ExamService extends BaseService
 
         $this->defaultRelations = [
             'academicSession:id,name',
+            'semester:id,name,sequence,type',
             'course:id,code,title,level_id,semester_id', 'course.semester:id,name,sequence',
             'course.level:id,name',
             'examType:id,name',
             // 'questions.options',
         ];
+    }
+
+    /**
+     * A regular semester only takes its own courses. A resit period (ERP) takes a course from
+     * any semester, since students re-sit courses they missed or failed in First or Second Semester.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assertCourseFitsSemester(array $data): void
+    {
+        $semester = Semester::findOrFail($data['semester_id']);
+
+        if ($semester->isResit()) {
+            return;
+        }
+
+        $courseSemesterId = Course::whereKey($data['course_id'])->value('semester_id');
+
+        if ((int) $courseSemesterId !== (int) $semester->id) {
+            throw new ValidationBagsException('Exam validation error.', [
+                'course_id' => ["The selected course is not offered in {$semester->name}."],
+            ]);
+        }
+    }
+
+    /**
+     * One exam of a type per course in a session's semester: a First Semester exam and an ERP
+     * exam for the same course can both exist.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function examExists(array $data, ?int $ignoreId = null): bool
+    {
+        return $this->model->where('academic_session_id', $data['academic_session_id'])
+            ->where('semester_id', $data['semester_id'])
+            ->where('course_id', $data['course_id'])
+            ->where('exam_type_id', $data['exam_type_id'])
+            ->when($ignoreId, fn ($q) => $q->where('id', '<>', $ignoreId))
+            ->exists();
     }
 
     private function validateInput(Request $request)
@@ -47,6 +89,11 @@ class ExamService extends BaseService
                 'required',
                 'exists:academic_sessions,id',
                 new ActiveCurrentSession,
+            ],
+
+            'semester_id' => [
+                'required', 'integer',
+                Rule::exists('semesters', 'id')->withoutTrashed(),
             ],
 
             'course_id' => [
@@ -113,18 +160,21 @@ class ExamService extends BaseService
             $query->where('course_id', $courseId);
         }
 
-        // level, semester and department come from the exam's course
+        // the semester the exam is sat in (ERP exams are found under ERP, not their course's semester)
+        $semesterId = Helper::isNumeric($request->input('semester_id'), false);
+
+        if ($semesterId) {
+            $query->where('semester_id', $semesterId);
+        }
+
+        // level and department come from the exam's course
         $levelId = Helper::isNumeric($request->input('level_id'), false);
-        $semester = Helper::isNumeric($request->input('semester_id'), false);
         $departmentId = Helper::isNumeric($request->input('department_id'), false);
 
-        if ($levelId || $semester || $departmentId) {
-            $query->whereHas('course', function ($q) use ($levelId, $semester, $departmentId) {
+        if ($levelId || $departmentId) {
+            $query->whereHas('course', function ($q) use ($levelId, $departmentId) {
                 if ($levelId) {
                     $q->where('level_id', $levelId);
-                }
-                if ($semester) {
-                    $q->where('semester_id', $semester);
                 }
                 if ($departmentId) {
                     $q->whereHas('departments', fn ($d) => $d->where('departments.id', $departmentId));
@@ -142,13 +192,10 @@ class ExamService extends BaseService
 
         $data = $this->validateInput($request);
 
-        $exists = $this->model->where('academic_session_id', $data['academic_session_id'])
-            ->where('course_id', $data['course_id'])
-            ->where('exam_type_id', $data['exam_type_id'])
-            ->exists();
+        $this->assertCourseFitsSemester($data);
 
-        if ($exists) {
-            throw new AppException('An exam for this course, session and exam type already exists.');
+        if ($this->examExists($data)) {
+            throw new AppException('An exam for this course, exam type and semester already exists in this session.');
         }
 
         $exam = $this->model->create($data);
@@ -166,23 +213,24 @@ class ExamService extends BaseService
 
         $data = $this->validateInput($request);
 
-        $exists = $this->model->where('academic_session_id', $data['academic_session_id'])
-            ->where('course_id', $data['course_id'])
-            ->where('exam_type_id', $data['exam_type_id'])
-            ->where('id', '<>', $id)
-            ->exists();
+        $this->assertCourseFitsSemester($data);
 
-        if ($exists) {
-            throw new AppException('Exam with selected data already exists.');
+        if ($this->examExists($data, $id)) {
+            throw new AppException('An exam for this course, exam type and semester already exists in this session.');
         }
 
         $exam = $this->model->withCount(['students', 'questions'])->findOrFail($id);
 
         $errors = [];
 
-        // questions and students both belong to the course, so it is fixed once either has been added
-        if (($exam->questions_count > 0 || $exam->students_count > 0) && $exam->course_id !== (int) $data['course_id']) {
-            $errors['course_id'] = ['Course cannot be changed after questions or students have been added to the exam.'];
+        // questions and students are chosen for the course and semester, so both are fixed once either has been added
+        if ($exam->questions_count > 0 || $exam->students_count > 0) {
+            if ($exam->course_id !== (int) $data['course_id']) {
+                $errors['course_id'] = ['Course cannot be changed after questions or students have been added to the exam.'];
+            }
+            if ($exam->semester_id !== (int) $data['semester_id']) {
+                $errors['semester_id'] = ['Semester cannot be changed after questions or students have been added to the exam.'];
+            }
         }
 
         if (count($errors) > 0) {
@@ -455,7 +503,7 @@ class ExamService extends BaseService
             $pdf = Pdf::loadView('pdf.exam-results', [
                 'rows' => $rows,
                 'stats' => $stats,
-                'title' => $exam->academicSession->name.' '.$exam->examType->name,
+                'title' => $exam->academicSession->name.' '.$exam->semester->name.' '.$exam->examType->name,
                 'subtitle' => $exam->course->code.' — '.$exam->course->title.' . '.($exam->course->level->name ?? ''),
                 'total_marks' => $exam->total_marks,
             ]);

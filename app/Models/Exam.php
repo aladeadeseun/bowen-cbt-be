@@ -14,6 +14,7 @@ class Exam extends Model
     protected $fillable = [
         'academic_session_id',
         'course_id',
+        'semester_id',
         'instructions',
         'duration_minutes',
         'total_marks',
@@ -43,10 +44,19 @@ class Exam extends Model
         return $this->belongsTo(AcademicSession::class);
     }
 
-    /** Level and semester come from the course. */
+    /** Level comes from the course. */
     public function course(): BelongsTo
     {
         return $this->belongsTo(Course::class);
+    }
+
+    /**
+     * The semester the exam is sat in. For a regular semester it is the course's own semester;
+     * in a resit period (ERP) the course may belong to any semester.
+     */
+    public function semester(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class);
     }
 
     /**

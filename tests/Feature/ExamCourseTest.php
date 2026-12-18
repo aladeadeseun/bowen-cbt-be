@@ -10,6 +10,7 @@ use App\Models\ExamAttempt;
 use App\Models\ExamType;
 use App\Models\Level;
 use App\Models\Question;
+use App\Models\Semester;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\User;
@@ -53,6 +54,7 @@ class ExamCourseTest extends TestCase
         return [
             'academic_session_id' => $this->session->id,
             'course_id' => $this->course->id,
+            'semester_id' => $this->course->semester_id,
             'exam_type_id' => $this->examType->id,
             'duration_minutes' => 60,
             'total_marks' => 40,
@@ -110,12 +112,64 @@ class ExamCourseTest extends TestCase
         $headers = $this->adminHeaders();
         $exam = $this->createExam();
         $otherCourse = Course::factory()->create(['level_id' => $this->course->level_id]);
-        Exam::create($this->examPayload(['course_id' => $otherCourse->id]));
+        Exam::create($this->examPayload(['course_id' => $otherCourse->id, 'semester_id' => $otherCourse->semester_id]));
 
         $this->getJson("/api/exams?academic_session_id={$this->session->id}&level_id={$this->course->level_id}&semester_id={$this->course->semester_id}", $headers)
             ->assertOk()
             ->assertJsonCount(1, 'data.item_list')
             ->assertJsonPath('data.item_list.0.id', $exam->id);
+    }
+
+    public function test_regular_semester_exam_only_takes_a_course_from_that_semester(): void
+    {
+        $otherSemester = Semester::factory()->create();
+
+        $this->postJson('/api/exams', $this->examPayload(['semester_id' => $otherSemester->id]), $this->adminHeaders())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('course_id');
+
+        $this->assertDatabaseCount('exams', 0);
+    }
+
+    public function test_resit_semester_exam_takes_a_course_from_any_semester_alongside_its_regular_exam(): void
+    {
+        $headers = $this->adminHeaders();
+        $erp = Semester::factory()->resit()->create();
+
+        // the course's regular exam and its ERP exam are different sittings, so both are allowed
+        $this->postJson('/api/exams', $this->examPayload(), $headers)->assertCreated();
+
+        $this->postJson('/api/exams', $this->examPayload(['semester_id' => $erp->id]), $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.semester.id', $erp->id)
+            ->assertJsonPath('data.course.semester.id', $this->course->semester_id);
+
+        // but only one ERP exam of a type per course
+        $this->postJson('/api/exams', $this->examPayload(['semester_id' => $erp->id]), $headers)->assertStatus(400);
+    }
+
+    public function test_exams_are_filtered_by_the_semester_they_are_sat_in(): void
+    {
+        $headers = $this->adminHeaders();
+        $erp = Semester::factory()->resit()->create();
+        $this->createExam();
+        $erpExam = Exam::create($this->examPayload(['semester_id' => $erp->id]));
+
+        $this->getJson("/api/exams?academic_session_id={$this->session->id}&semester_id={$erp->id}", $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data.item_list')
+            ->assertJsonPath('data.item_list.0.id', $erpExam->id);
+    }
+
+    public function test_exam_semester_is_fixed_once_students_are_added(): void
+    {
+        $erp = Semester::factory()->resit()->create();
+        $exam = $this->createExam();
+        $this->enrollment($exam);
+
+        $this->putJson("/api/exams/{$exam->id}", $this->examPayload(['semester_id' => $erp->id]), $this->adminHeaders())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('semester_id');
     }
 
     public function test_only_questions_from_the_exam_course_can_be_added(): void

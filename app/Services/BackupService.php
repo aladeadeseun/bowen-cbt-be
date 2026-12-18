@@ -34,10 +34,13 @@ class BackupService
 
     public const FORMAT_VERSION = 1;
 
-    /** Bookkeeping tables that are never backed up or overwritten. */
+    /**
+     * Bookkeeping tables that are never backed up or overwritten. The activity log is one of them:
+     * a restore must not be able to erase the record of what staff did (including the restore itself).
+     */
     private const EXCLUDED_TABLES = [
         'backups', 'backup_settings', 'migrations', 'cache', 'cache_locks', 'jobs', 'job_batches',
-        'failed_jobs', 'sessions', 'password_reset_tokens',
+        'failed_jobs', 'sessions', 'password_reset_tokens', 'activity_logs',
     ];
 
     private const DIR = 'backups';

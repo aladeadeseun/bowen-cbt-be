@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ActivityEventEnum;
 use App\Enums\ModuleEnum;
 use App\Enums\Permissions\QuestionEnum;
 use App\Exception\AppException;
@@ -16,9 +17,22 @@ use Illuminate\Validation\ValidationException;
 
 class AuthService extends BaseService
 {
-    public function __construct()
+    public function __construct(private ActivityLogger $activity)
     {
         parent::__construct(ModuleEnum::NONE->value);
+    }
+
+    /** Failed sign-ins are logged with the login that was tried, so guessing at accounts is visible. */
+    private function failLogin(Request $request, string $login, ?User $user, string $reason, string $message): never
+    {
+        $this->activity->record(ActivityEventEnum::LOGIN_FAILED, "Failed sign-in for {$login}: {$reason}", $user, $request, [
+            'user_name' => $user?->name ?? $login,
+            'succeeded' => false,
+            'status_code' => 400,
+            'message' => $message,
+        ]);
+
+        throw new AppException($message);
     }
 
     private function getAuthPermission(User $user)
@@ -74,17 +88,23 @@ class AuthService extends BaseService
             $login
         )->first();
 
-        if (! $user || ! Hash::check($password, $user->password)) {
-            throw new AppException('The supplied credentials are invalid.');
+        if (! $user) {
+            $this->failLogin($request, $login, null, 'no account with this login', 'The supplied credentials are invalid.');
+        }
+
+        if (! Hash::check($password, $user->password)) {
+            $this->failLogin($request, $login, $user, 'wrong password', 'The supplied credentials are invalid.');
         }
 
         if (! $user->is_active) {
-            throw new AppException('Account revoked, contact admin.');
+            $this->failLogin($request, $login, $user, 'account disabled', 'Account revoked, contact admin.');
         }
 
         $user->update(['last_login_ip' => $request->ip(), 'last_login_at' => Carbon::now()]);
 
         $token = Auth::guard('api')->login($user);
+
+        $this->activity->record(ActivityEventEnum::LOGIN, 'Signed in', $user, $request);
         $expiresAt = now()->addMinutes(Auth::guard('api')->factory()->getTTL());
 
         // dd($user);
@@ -103,6 +123,12 @@ class AuthService extends BaseService
 
     public function logout(Request $request): void
     {
+        $user = $request->user();
+
+        if ($user instanceof User && User::isAdminOrStaff($user->user_type)) {
+            $this->activity->record(ActivityEventEnum::LOGOUT, 'Signed out', $user, $request);
+        }
+
         Auth::guard('api')->logout();
     }
 
@@ -151,6 +177,8 @@ class AuthService extends BaseService
         /** @disregard P1005 */
         // $user->update(["password" => , 'change_psd' => true]);
         $user->save();
+
+        $this->activity->record(ActivityEventEnum::PASSWORD_CHANGED, 'Changed own password', $user, $request);
 
         return null;
     }

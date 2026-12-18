@@ -118,6 +118,7 @@ class StudentAuthService
                 if (count($examIds) > 0) {
                     $exams = Exam::with([
                         'academicSession:id,name',
+                        'semester:id,name,sequence,type',
                         'course:id,code,title,level_id,semester_id', 'course.semester:id,name,sequence',
                         'course.level:id,name',
                         'examType:id,name',
@@ -138,7 +139,8 @@ class StudentAuthService
         $student = $request->user();
 
         return ExamAttempt::with([
-            'exam:id,course_id,exam_type_id,academic_session_id,total_marks,duration_minutes,show_result_to_students',
+            'exam:id,course_id,semester_id,exam_type_id,academic_session_id,total_marks,duration_minutes,show_result_to_students',
+            'exam.semester:id,name',
             'exam.course:id,code,title,level_id,semester_id',
             'exam.course.level:id,name',
             'exam.course.semester:id,name',
@@ -169,7 +171,8 @@ class StudentAuthService
                         'duration_minutes' => $exam->duration_minutes,
                         'course' => $exam->course?->only(['id', 'code', 'title']) + [
                             'level' => $exam->course?->level?->name,
-                            'semester' => $exam->course?->semester?->name,
+                            // the semester the exam was sat in (ERP for a resit), not the course's own
+                            'semester' => $exam->semester?->name,
                         ],
                         'exam_type' => $exam->examType?->name,
                         'academic_session' => $exam->academicSession?->name,
